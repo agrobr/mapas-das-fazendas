@@ -685,6 +685,24 @@ button{font:inherit;cursor:pointer}
 #map{position:absolute;inset:0;background:#22301f;z-index:1}
 /* zoom acima do nativo amplia o recorte guardado: escala suave, sem sumir */
 .leaflet-safari .leaflet-tile{image-rendering:auto}
+.sat-tile{overflow:hidden;background:#22301f}
+.sat-tile img{position:absolute;max-width:none!important;user-select:none;-webkit-user-drag:none;pointer-events:none}
+#geobar{position:absolute;top:calc(env(safe-area-inset-top,0px) + 72px);left:12px;right:12px;z-index:1000;
+ display:none;align-items:center;gap:10px;background:rgba(10,22,14,.95);border:1px solid #2fbf71;
+ border-radius:16px;padding:8px 8px 8px 14px;box-shadow:0 4px 18px rgba(0,0,0,.45)}
+#geobar .geoinfo{flex:1;min-width:0}
+#geobar b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#geobar small{display:block;color:#9db8a4;font-size:12.5px}
+#geoexit{flex:none;min-height:48px;border:none;border-radius:12px;background:#2fbf71;color:#05240f;
+ font-size:15px;font-weight:700;padding:0 16px}
+#geoviewer{position:absolute;inset:0;z-index:4000;background:#0e1a12;display:none;flex-direction:column}
+#geoviewer .gvhead{display:flex;align-items:center;gap:10px;
+ padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 10px}
+#geoviewer .gvhead b{flex:1;font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#geoviewer .gvbody{flex:1;overflow:auto;-webkit-overflow-scrolling:touch}
+#geoviewer img{width:100%;height:auto;display:block}
+#geoviewer .gvnote{color:#ffd7d7;font-size:15px;line-height:1.5;padding:12px 16px
+ calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 .leaflet-container{font:inherit}
 .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.75)}
 .leaflet-bottom{bottom:calc(82px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
@@ -824,6 +842,9 @@ label.lbl{display:block;color:#9db8a4;font-size:14px;margin:12px 0 2px}
 </div>
 <div id="stats">Carregando talhões...</div>
 <div id="gpsbanner"></div>
+<div id="geobar"><div class="geoinfo"><b id="geoname"></b><small id="geosub"></small></div><button id="geoexit">Mapa normal</button></div>
+<input type="file" id="geofile" accept="application/pdf,.pdf" hidden>
+<div id="geoviewer"><div class="gvhead"><b id="gvtitle"></b><button id="gvclose" class="xbtn" aria-label="Fechar">✕</button></div><div class="gvbody"><img id="gvimg" alt="Mapa GeoPDF importado"></div><p class="gvnote" id="gvnote"></p></div>
 
 <div id="sidebtns">
  <button class="roundbtn" id="offlinebtn" aria-label="Mapa offline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5"/><path d="M4 19h16"/></svg></button>
@@ -888,7 +909,7 @@ function talLabel(t){return (t.farm.code||0)+"-"+t.num+" · "+fmt(t.ha)+" ha"}
 function farmLabel(f){return f.name+" · cód. "+f.code+" · "+fmt(f.ha)+" ha"}
 
 /* ===== mapa e fundos ===== */
-var TILE_CACHE="mf-tiles-v1", APP_CACHE="mfs-app-v1";
+var TILE_CACHE="mf-tiles-v1", APP_CACHE="mfs-app-v2";
 /* Satélite Esri: recorte nativo até o zoom 17 (é o que o pacote offline guarda,
    zoom 12 a 17). O mapa pode aproximar até 20: acima de 17 o Leaflet amplia
    o recorte nativo do 17 em vez de pedir recorte que não existe e deixar a
@@ -898,121 +919,211 @@ var SAT_MAX_NATIVE_ZOOM=17, MAP_MAX_ZOOM=20;
    (sempre 2.521 bytes) onde não há imagem naquele zoom. */
 var ESRI_EMPTY_TILE_BYTES=2521;
 function tileUrl(z,x,y){return "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"+z+"/"+y+"/"+x}
-var map=L.map("map",{zoomControl:false,attributionControl:true,maxZoom:MAP_MAX_ZOOM,minZoom:8});
+var map=L.map("map",{zoomControl:false,attributionControl:true,maxZoom:MAP_MAX_ZOOM,minZoom:8,zoomSnap:0.25});
 L.control.zoom({position:"bottomleft"}).addTo(map);
 var ALL_BOUNDS=L.latLngBounds([[-18.6414,-40.5466],[-17.8486,-39.7680]]);
-map.fitBounds(ALL_BOUNDS.pad(0.03));
+/* abre já na última vista usada (posição e zoom guardados no aparelho);
+   na primeira vez, abre no zoom 12, que o pacote offline já tem guardado,
+   em vez da vista geral longe, que não tem recorte no pacote */
+var savedView=store("mfs_view");
+if(savedView&&isFinite(savedView.lat)&&isFinite(savedView.lng)&&isFinite(savedView.z)&&
+   savedView.lat>-19.6&&savedView.lat<-16.9&&savedView.lng>-41.6&&savedView.lng<-38.7)
+ map.setView([savedView.lat,savedView.lng],
+  Math.max(8,Math.min(MAP_MAX_ZOOM,savedView.z)),{animate:false});
+else map.setView([-18.1806,-40.0678],12,{animate:false}); /* mediana das fazendas */
 
-function cacheGet(url){
+/* Recortes direto do Cache Storage, cache-first: o cache é aberto uma vez
+   só e cada recorte é um <img> com a URL do blob guardado, sem redesenhar
+   em canvas a cada pintura. Se o recorte exato não estiver guardado, pinta
+   na hora o recorte pai de zoom menor (o pacote guarda do 9 ao 17) e só
+   então, se houver internet, baixa o exato em segundo plano e troca a
+   imagem — nunca espera a rede para mostrar o mapa. */
+var tileCacheP=null;
+function tileCache(){
  if(!window.caches)return Promise.resolve(null);
- return caches.open(TILE_CACHE).then(function(c){return c.match(url)}).catch(function(){return null});
+ if(!tileCacheP)tileCacheP=caches.open(TILE_CACHE).catch(function(){return null});
+ return tileCacheP;
 }
-function loadTileBlob(url,retries){
- return cacheGet(url).then(function(hit){
-  if(hit)return hit.blob();
-  if(!navigator.onLine)throw new Error("offline sem cache");
-  function attempt(n){
-   return fetch(url).then(function(r){
-    if(!r.ok)throw new Error("tile "+r.status);
-    return r.blob();
-   }).then(function(blob){
-    /* não guarda o recorte cinza "sem imagem": ele viraria buraco permanente */
-    if(window.caches&&blob.size!==ESRI_EMPTY_TILE_BYTES)
-     caches.open(TILE_CACHE).then(function(c){
-      c.put(url,new Response(blob,{headers:{"Content-Type":blob.type||"image/jpeg"}}));
-     }).catch(function(){});
-    return blob;
-   }).catch(function(err){
-    if(n<(retries==null?2:retries)&&navigator.onLine)
-     return new Promise(function(res){setTimeout(res,450*(n+1))})
-      .then(function(){return attempt(n+1)});
-    throw err;
-   });
-  }
-  return attempt(0);
+function cacheGet(url){
+ return tileCache().then(function(c){return c?c.match(url):null})
+  .catch(function(){return null});
+}
+var tileBlobP={};
+function cacheBlob(url){
+ if(tileBlobP[url])return tileBlobP[url];
+ var p=cacheGet(url).then(function(hit){return hit?hit.blob():null})
+  .then(function(b){return b&&b.size!==ESRI_EMPTY_TILE_BYTES?b:null})
+  .catch(function(){return null});
+ tileBlobP[url]=p;
+ p.then(function(){setTimeout(function(){
+  if(tileBlobP[url]===p)delete tileBlobP[url]},20000)});
+ return p;
+}
+var tileFetchCtrls=[];
+function fetchTileBlob(url,timeoutMs){
+ var ctrl=window.AbortController?new AbortController():null;
+ if(ctrl){tileFetchCtrls.push(ctrl);
+  if(tileFetchCtrls.length>240)tileFetchCtrls.splice(0,120);}
+ var timer=ctrl?setTimeout(function(){ctrl.abort()},timeoutMs||7000):null;
+ return fetch(url,ctrl?{signal:ctrl.signal}:undefined).then(function(r){
+  if(!r.ok)throw new Error("tile "+r.status);
+  return r.blob();
+ }).then(function(blob){
+  if(timer)clearTimeout(timer);
+  if(!blob||blob.size===ESRI_EMPTY_TILE_BYTES)throw new Error("sem imagem neste zoom");
+  tileCache().then(function(c){
+   if(c)c.put(url,new Response(blob,
+    {headers:{"Content-Type":blob.type||"image/jpeg"}}));
+  }).catch(function(){});
+  return blob;
+ }).catch(function(e){if(timer)clearTimeout(timer);throw e});
+}
+function clearTileUrls(tile){
+ (tile._urls||[]).forEach(function(u){URL.revokeObjectURL(u)});
+ tile._urls=[];
+}
+function setTileImg(tile,blob,scale,dx,dy){
+ clearTileUrls(tile);
+ var url=URL.createObjectURL(blob);tile._urls=[url];
+ var img=document.createElement("img");
+ img.alt="";img.draggable=false;
+ img.style.width=(256*scale)+"px";img.style.height=(256*scale)+"px";
+ img.style.left=(-dx*256)+"px";img.style.top=(-dy*256)+"px";
+ img.src=url;
+ tile.innerHTML="";tile.appendChild(img);
+}
+function setTileChildren(tile,blobs,cs){
+ clearTileUrls(tile);tile.innerHTML="";
+ var size=256/cs;
+ blobs.forEach(function(blob,i){
+  if(!blob)return;
+  var url=URL.createObjectURL(blob);tile._urls.push(url);
+  var img=document.createElement("img");
+  img.alt="";img.draggable=false;
+  img.style.width=size+"px";img.style.height=size+"px";
+  img.style.left=((i%cs)*size)+"px";
+  img.style.top=(Math.floor(i/cs)*size)+"px";
+  img.src=url;tile.appendChild(img);
  });
 }
-function loadTileImage(z,x,y,retries){
- var url=tileUrl(z,x,y);
- return loadTileBlob(url,retries).then(function(blob){
-  if(blob.size===ESRI_EMPTY_TILE_BYTES){
-   var e=new Error("sem imagem neste zoom");e.emptyTile=true;throw e;
+async function paintSatTile(tile,coords){
+ var z0=Math.min(coords.z,SAT_MAX_NATIVE_ZOOM);
+ var exact=tileUrl(z0,coords.x,coords.y),painted=false;
+ try{
+  var blob=await cacheBlob(exact);
+  if(tile._dead)return;
+  if(blob){setTileImg(tile,blob,1,0,0);return}
+  /* recorte pai guardado pinta na hora, sem esperar rede */
+  for(var z=z0-1;z>=9&&!painted;z--){
+   var scale=Math.pow(2,z0-z),
+       ax=Math.floor(coords.x/scale),ay=Math.floor(coords.y/scale);
+   var pb=await cacheBlob(tileUrl(z,ax,ay));
+   if(tile._dead)return;
+   if(pb){setTileImg(tile,pb,scale,coords.x-ax*scale,coords.y-ay*scale);
+    painted=true}
   }
-  return new Promise(function(res,rej){
-   var img=new Image(),src=URL.createObjectURL(blob);
-   img.onload=function(){res({img:img,src:src})};
-   img.onerror=function(){URL.revokeObjectURL(src);rej(new Error("tile decode"))};
-   img.src=src;
-  });
- }).catch(function(err){
-  if(err&&err.emptyTile)throw err;
-  if(!navigator.onLine||!retries)throw err;
-  /* fetch/cache falhou: tenta carregar a imagem direto, uma vez */
-  return new Promise(function(res,rej){
-   var img=new Image();
-   img.crossOrigin="anonymous";
-   img.onload=function(){res({img:img,src:null})};
-   img.onerror=function(){rej(err)};
-   img.src=url;
-  });
- });
-}
-/* Desenha o recorte num canvas. Se o recorte exato falhar (sem sinal, erro de
-   rede ou zoom sem imagem), usa o recorte pai de um zoom menor — que o pacote
-   offline guarda de 12 a 17 — recortado e ampliado, para nunca deixar buraco.
-   O canvas guarda os pixels: revogar o blob depois de desenhar não apaga o
-   tile quando o Safari repinta no zoom. */
-function drawSatTile(tile,coords){
- var ctx=tile.getContext("2d");
- function attempt(z){
-  var d=coords.z-z,scale=Math.pow(2,d);
-  var ax=Math.floor(coords.x/scale),ay=Math.floor(coords.y/scale);
-  return loadTileImage(z,ax,ay,z===coords.z?2:0).then(function(r){
-   var crop=256/scale;
-   ctx.drawImage(r.img,(coords.x-ax*scale)*crop,(coords.y-ay*scale)*crop,
-    crop,crop,0,0,256,256);
-   if(r.src)URL.revokeObjectURL(r.src);
-   return true;
+  /* afastando o zoom para 10/11 sem recorte pai guardado: monta o
+     recorte com os filhos do zoom 12 que o pacote já tem */
+  if(!painted&&z0>=10&&z0<12){
+   var cs=Math.pow(2,12-z0),jobs=[];
+   for(var cy=0;cy<cs;cy++)for(var cx=0;cx<cs;cx++)
+    jobs.push(cacheBlob(tileUrl(12,coords.x*cs+cx,coords.y*cs+cy)));
+   var blobs=await Promise.all(jobs);
+   if(tile._dead)return;
+   if(blobs.some(function(b){return !!b})){
+    setTileChildren(tile,blobs,cs);painted=true}
+  }
+ }catch(e){}
+ if(navigator.onLine&&!tile._dead){
+  /* baixa o recorte exato em segundo plano e troca a imagem quando
+     chegar; com sinal fraco o teto de espera evita travar a tela */
+  fetchTileBlob(exact,7000).then(function(b){
+   if(b&&!tile._dead)setTileImg(tile,b,1,0,0);
   }).catch(function(){
-   return z>8?attempt(z-1):false;
+   if(painted||tile._dead||!navigator.onLine)return;
+   (async function(){
+    for(var z=z0-1;z>=9;z--){
+     var scale=Math.pow(2,z0-z),
+         ax=Math.floor(coords.x/scale),ay=Math.floor(coords.y/scale);
+     try{
+      var b=await fetchTileBlob(tileUrl(z,ax,ay),5000);
+      if(b&&!tile._dead){
+       setTileImg(tile,b,scale,coords.x-ax*scale,coords.y-ay*scale);return}
+     }catch(e){if(!navigator.onLine)return}
+    }
+   })();
   });
  }
- return attempt(Math.min(coords.z,SAT_MAX_NATIVE_ZOOM));
 }
 var SatLayer=L.GridLayer.extend({createTile:function(coords,done){
- var tile=document.createElement("canvas");
- tile.width=256;tile.height=256;
- var ctx=tile.getContext("2d");
- ctx.fillStyle="#22301f";ctx.fillRect(0,0,256,256);
- drawSatTile(tile,coords).then(function(ok){
-  done(null,tile);
-  if(!ok){
-   /* falhou tudo agora: tenta de novo e redesenha no lugar, sem buraco fixo */
-   [4000].forEach(function(ms){
-    setTimeout(function(){
-     if(tile.isConnected)drawSatTile(tile,coords);
-    },ms);
-   });
-  }
- });
+ var tile=document.createElement("div");
+ tile.className="sat-tile";tile._urls=[];
+ paintSatTile(tile,coords).then(function(){done(null,tile)},
+  function(){done(null,tile)});
  return tile;
 }});
+/* tempo até o primeiro desenho completo (satélite + polígonos) */
+var firstPaint={tiles:false,polys:false,done:false};
+function checkFirstPaint(){
+ if(firstPaint.done||!firstPaint.tiles||!firstPaint.polys)return;
+ firstPaint.done=true;
+ window.__firstMapPaintMs=Math.round(performance.now());
+ if(window.console)console.info("Mapa pronto em "+window.__firstMapPaintMs+" ms");
+}
+function markTilesReady(){firstPaint.tiles=true;checkFirstPaint()}
+function markPolysReady(){firstPaint.polys=true;checkFirstPaint()}
+/* pré-carrega os recortes da vista inicial antes do primeiro desenho */
+function preloadInitialTiles(){
+ if((settings.basemap||"satelite")!=="satelite")return;
+ var z=Math.min(map.getZoom(),SAT_MAX_NATIVE_ZOOM),c=map.getCenter(),
+     size=map.getSize();
+ var cx=lng2tileX(c.lng,z),cy=lat2tileY(c.lat,z);
+ var rx=Math.ceil(size.x/512)+1,ry=Math.ceil(size.y/512)+1;
+ for(var x=cx-rx;x<=cx+rx;x++)for(var y=cy-ry;y<=cy+ry;y++)
+  cacheBlob(tileUrl(z,x,y));
+}
+/* com internet, guarda a vista geral (zoom 9 a 12 de toda a região) para
+   afastar o zoom sem sinal pintar na hora; roda depois da abertura */
+function prefetchOverview(){
+ if(!navigator.onLine||store("mfs_overview_v1"))return;
+ var tiles=[];
+ for(var z=9;z<=12;z++){
+  var x0=lng2tileX(ALL_BOUNDS.getWest(),z),x1=lng2tileX(ALL_BOUNDS.getEast(),z),
+      y0=lat2tileY(ALL_BOUNDS.getNorth(),z),y1=lat2tileY(ALL_BOUNDS.getSouth(),z);
+  for(var x=x0;x<=x1;x++)for(var y=y0;y<=y1;y++)tiles.push(tileUrl(z,x,y));
+ }
+ var i=0;
+ function worker(){
+  if(i>=tiles.length)return Promise.resolve();
+  var url=tiles[i++];
+  return cacheBlob(url).then(function(b){
+   return b||fetchTileBlob(url,10000).catch(function(){return null});
+  }).then(worker,worker);
+ }
+ Promise.all([worker(),worker(),worker(),worker()]).then(function(){
+  store("mfs_overview_v1",1)});
+}
 var basemaps={
  satelite:new SatLayer({maxZoom:MAP_MAX_ZOOM,maxNativeZoom:SAT_MAX_NATIVE_ZOOM,
-  keepBuffer:4,updateWhenZooming:false,
+  keepBuffer:2,updateWhenZooming:false,updateWhenIdle:false,
   attribution:"Imagens © Esri, Maxar, Earthstar Geographics"}),
  claro:L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-  {maxZoom:MAP_MAX_ZOOM,maxNativeZoom:19,keepBuffer:4,updateWhenZooming:false,
+  {maxZoom:MAP_MAX_ZOOM,maxNativeZoom:19,keepBuffer:2,updateWhenZooming:false,updateWhenIdle:false,
    attribution:"© OpenStreetMap © CARTO"}),
  cinza:L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-  {maxZoom:MAP_MAX_ZOOM,maxNativeZoom:16,keepBuffer:4,updateWhenZooming:false,
+  {maxZoom:MAP_MAX_ZOOM,maxNativeZoom:16,keepBuffer:2,updateWhenZooming:false,updateWhenIdle:false,
    attribution:"© Esri, HERE, Garmin"}),
  escuro:L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-  {maxZoom:MAP_MAX_ZOOM,maxNativeZoom:19,keepBuffer:4,updateWhenZooming:false,
+  {maxZoom:MAP_MAX_ZOOM,maxNativeZoom:19,keepBuffer:2,updateWhenZooming:false,updateWhenIdle:false,
    attribution:"© OpenStreetMap © CARTO"})
 };
+basemaps.satelite.on("tileunload",function(e){
+ e.tile._dead=true;clearTileUrls(e.tile)});
+Object.keys(basemaps).forEach(function(k){
+ basemaps[k].on("load",markTilesReady)});
 var currentBase=null;
 function setBasemap(name){
+ if(typeof geoMode!=="undefined"&&geoMode)exitGeoMap({skipBasemap:true});
  if(currentBase)map.removeLayer(currentBase);
  currentBase=basemaps[name]||basemaps.satelite;currentBase.addTo(map);currentBase.bringToBack();
  settings.basemap=name;saveAll();
@@ -1020,37 +1131,87 @@ function setBasemap(name){
 
 /* ===== desenho dos polígonos: camada padrão do Leaflet ===== */
 var polyOuter=null,polyInner=null,labelLayer=L.layerGroup().addTo(map),highlightLayer=null;
-function talGeoJSON(t){
- var polys=t.rings.map(function(flat){
-  var ring=[];for(var i=0;i<flat.length;i+=2)ring.push([flat[i+1],flat[i]]);
-  return [ring];
- });
- return {type:"Feature",properties:{ti:t.i},
-  geometry:{type:"MultiPolygon",coordinates:polys}};
-}
-function visibleTalhoes(){
- var b=map.getBounds().pad(0.15),w=b.getWest(),s=b.getSouth(),e=b.getEast(),n=b.getNorth(),out=[];
- for(var i=0;i<TALHOES.length;i++){var t=TALHOES[i];
-  if(excluded[t.farm.key])continue;
-  if(t.bbox[2]>=w&&t.bbox[0]<=e&&t.bbox[3]>=s&&t.bbox[1]<=n)out.push(t);}
+/* índice espacial em grade, calculado uma vez na abertura: achar os
+   talhões da área visível (e o talhão do GPS) sem varrer os 5.175 */
+var GRID_CELL=0.04,talGrid={},gridStamp=0;
+TALHOES.forEach(function(t){
+ var x0=Math.floor(t.bbox[0]/GRID_CELL),x1=Math.floor(t.bbox[2]/GRID_CELL),
+     y0=Math.floor(t.bbox[1]/GRID_CELL),y1=Math.floor(t.bbox[3]/GRID_CELL);
+ for(var x=x0;x<=x1;x++)for(var y=y0;y<=y1;y++){
+  var k=x+","+y;(talGrid[k]||(talGrid[k]=[])).push(t)}
+});
+var farmsByHa=FARMS.slice().sort(function(a,b){return b.ha-a.ha});
+function talhoesInBounds(w,s,e,n){
+ gridStamp++;var out=[];
+ var x0=Math.floor(w/GRID_CELL),x1=Math.floor(e/GRID_CELL),
+     y0=Math.floor(s/GRID_CELL),y1=Math.floor(n/GRID_CELL);
+ for(var x=x0;x<=x1;x++)for(var y=y0;y<=y1;y++){
+  var cell=talGrid[x+","+y];if(!cell)continue;
+  for(var i=0;i<cell.length;i++){var t=cell[i];
+   if(t._stamp===gridStamp)continue;t._stamp=gridStamp;
+   if(t.bbox[2]>=w&&t.bbox[0]<=e&&t.bbox[3]>=s&&t.bbox[1]<=n)out.push(t)}
+ }
  return out;
 }
+/* geometria convertida uma vez por talhão e reaproveitada nos redesenhos;
+   longe, os anéis são simplificados (stride) para desenhar rápido */
+function talGeoJSON(t,stride){
+ stride=stride||1;
+ t._gj=t._gj||{};
+ if(t._gj[stride])return t._gj[stride];
+ var polys=t.rings.map(function(flat){
+  var ring=[];
+  for(var i=0;i<flat.length;i+=2*stride)ring.push([flat[i+1],flat[i]]);
+  var last=ring[ring.length-1];
+  if(last[0]!==flat[1]||last[1]!==flat[0])ring.push([flat[1],flat[0]]);
+  return [ring];
+ });
+ var gj={type:"Feature",properties:{ti:t.i},
+  geometry:{type:"MultiPolygon",coordinates:polys}};
+ t._gj[stride]=gj;return gj;
+}
+function visibleTalhoes(){
+ var b=map.getBounds().pad(0.12),z=map.getZoom();
+ var minHa=z<=10?4:(z===11?1.5:0);
+ return talhoesInBounds(b.getWest(),b.getSouth(),b.getEast(),b.getNorth())
+  .filter(function(t){return !excluded[t.farm.key]&&t.ha>=minHa})
+  .sort(function(a,b2){return b2.ha-a.ha});
+}
+var renderToken=0;
 function renderPolygons(){
- var vis=visibleTalhoes();
- var fc={type:"FeatureCollection",features:vis.map(talGeoJSON)};
+ if(typeof geoMode!=="undefined"&&geoMode){markPolysReady();return}
+ var vis=visibleTalhoes(),z=map.getZoom();
+ var stride=z<11?3:(z<13?2:1),double=vis.length<=700;
+ var token=++renderToken;
  if(polyOuter)map.removeLayer(polyOuter);
  if(polyInner)map.removeLayer(polyInner);
- polyOuter=L.geoJSON(fc,{style:function(f){var t=TALHOES[f.properties.ti];
-   return {color:t.farm.color,weight:5,opacity:.95,fill:false,interactive:false}}}).addTo(map);
- polyInner=L.geoJSON(fc,{style:function(f){var t=TALHOES[f.properties.ti];
-   return {color:t.farm.color,weight:1.6,opacity:1,
-    fillColor:t.farm.color,fillOpacity:settings.fill?0.30:0}},
-  onEachFeature:function(f,layer){layer.on("click",function(ev){
-   if(mode){onMapTap(ev.latlng);return}
-   openTalhao(TALHOES[f.properties.ti]);});}}).addTo(map);
- /* redesenho no zoom mexe só nos polígonos/rótulos; o satélite fica intacto */
- if(currentBase)currentBase.bringToBack();
+ polyOuter=L.layerGroup().addTo(map);
+ polyInner=L.layerGroup().addTo(map);
+ if(currentBase&&map.hasLayer(currentBase))currentBase.bringToBack();
+ /* rótulos e os talhões maiores primeiro; o resto completa em fatias,
+    sem travar o toque nem o carregamento do satélite */
  renderLabels(vis);
+ var idx=0;
+ function step(){
+  if(token!==renderToken)return;
+  var slice=vis.slice(idx,idx+300);
+  var fc={type:"FeatureCollection",
+   features:slice.map(function(t){return talGeoJSON(t,stride)})};
+  var wOut=z<13?2.6:(z<15?3.6:5),wIn=z<13?1.2:(z<15?1.4:1.6);
+  if(double)L.geoJSON(fc,{style:function(f){var t=TALHOES[f.properties.ti];
+    return {color:t.farm.color,weight:wOut,opacity:.95,fill:false,
+     interactive:false}}}).addTo(polyOuter);
+  L.geoJSON(fc,{style:function(f){var t=TALHOES[f.properties.ti];
+    return {color:t.farm.color,weight:double?wIn:2.2,opacity:1,
+     fillColor:t.farm.color,fillOpacity:settings.fill?0.30:0}},
+   onEachFeature:function(f,layer){layer.on("click",function(ev){
+    if(mode){onMapTap(ev.latlng);return}
+    openTalhao(TALHOES[f.properties.ti]);});}}).addTo(polyInner);
+  idx+=300;
+  if(idx<vis.length)setTimeout(step,0);
+  else markPolysReady();
+ }
+ step();
 }
 function renderLabels(vis){
  labelLayer.clearLayers();
@@ -1065,9 +1226,8 @@ function renderLabels(vis){
   placed.push(r);return true;
  }
  if(z>=15){
-  var list=vis.slice().sort(function(a,b2){return b2.ha-a.ha});
   var shown=0;
-  for(var i=0;i<list.length&&shown<90;i++){var t=list[i];
+  for(var i=0;i<vis.length&&shown<90;i++){var t=vis[i];
    var label=talLabel(t);
    if(!tryPlace(t.cen,label.length*7.4+22,28))continue;
    shown++;
@@ -1077,10 +1237,9 @@ function renderLabels(vis){
   }
  }else{
   var cap=z<11?10:(z<12?16:(z<13?26:44));
-  var farms=FARMS.filter(function(f){return !excluded[f.key]})
-   .sort(function(a,b2){return b2.ha-a.ha});
   var shownF=0;
-  for(var k=0;k<farms.length&&shownF<cap;k++){var f=farms[k];
+  for(var k=0;k<farmsByHa.length&&shownF<cap;k++){var f=farmsByHa[k];
+   if(excluded[f.key])continue;
    var w=Math.max(f.name.length*8.2,150)+24;
    if(!tryPlace(f.cen,w,46))continue;
    shownF++;
@@ -1093,6 +1252,17 @@ function renderLabels(vis){
 var renderT=null;
 function scheduleRender(){clearTimeout(renderT);renderT=setTimeout(renderPolygons,60)}
 map.on("moveend zoomend",scheduleRender);
+/* guarda a última vista para abrir já nela na próxima vez */
+function saveView(){
+ try{var c=map.getCenter();
+  store("mfs_view",{lat:c.lat,lng:c.lng,z:map.getZoom()})}catch(e){}
+}
+var saveViewT=null;
+map.on("moveend",function(){
+ clearTimeout(saveViewT);saveViewT=setTimeout(saveView,350)});
+window.addEventListener("pagehide",saveView);
+document.addEventListener("visibilitychange",function(){
+ if(document.visibilityState==="hidden")saveView()});
 function updateStats(){
  var nf=0,nt=0,ha=0;
  FARMS.forEach(function(f){if(!excluded[f.key]){nf++;nt+=f.n;ha+=f.ha}});
@@ -1127,7 +1297,7 @@ function confirmModal(title,body,okLabel,danger){
   $("myes").onclick=function(){closeModal();res(true)};
  });
 }
-function flyFarm(f){map.fitBounds([[f.bbox[1],f.bbox[0]],[f.bbox[3],f.bbox[2]]],{padding:[30,30]})}
+function flyFarm(f){if(typeof geoMode!=="undefined"&&geoMode)exitGeoMap();map.fitBounds([[f.bbox[1],f.bbox[0]],[f.bbox[3],f.bbox[2]]],{padding:[30,30]})}
 
 function panelFazendas(filter){
  var q=norm(filter||"");
@@ -1152,15 +1322,17 @@ function openFarm(f){
   "<div class='kv'><span>Área total</span><b>"+fmt(f.ha)+" ha</b></div>"+
   "<div class='kv'><span>Talhões</span><b>"+f.n+"</b></div>"+
   "<div class='kv'><span>Cor no mapa</span><span class='dot' style='background:"+f.color+"'></span></div>"+
-  "<button class='bigbtn' id='fver'>Ver no mapa</button>"+
-  "<div class='rowbtns'><button class='bigbtn sec' id='fpdf'>PDF da fazenda</button>"+
-  "<button class='bigbtn sec' id='fdown'>Baixar satélite</button></div>"+
+  "<button class='bigbtn' id='fgeo'>Mapa GeoPDF — abre na hora</button>"+
+  "<div class='rowbtns'><button class='bigbtn sec' id='fver'>Ver no mapa</button>"+
+  "<button class='bigbtn sec' id='fpdf'>PDF da fazenda</button></div>"+
+  "<button class='bigbtn sec' id='fdown'>Baixar satélite da fazenda</button>"+
   "<button class='bigbtn danger' id='fdel'>Excluir fazenda</button>"+
   "<h3 style='margin:18px 0 4px'>Talhões</h3>"+
   f.talhoes.map(function(t){
    return "<button class='listitem' data-tal='"+t.i+"'><span class='dot' style='background:"+f.color+"'></span>"+
     "<span class='grow'>"+esc(talLabel(t))+"</span>›</button>"}).join("");
  openSheet(f.name,html,null);
+ $("fgeo").onclick=function(){openGeoFarmMap(f)};
  $("fver").onclick=function(){closeSheet();flyFarm(f)};
  $("fpdf").onclick=function(){generateFarmPDF(f)};
  $("fdown").onclick=function(){startDownload([f.key])};
@@ -1246,6 +1418,7 @@ searchEl.addEventListener("input",function(){
  resultsEl.querySelectorAll("[data-stal]").forEach(function(b){
   b.onclick=function(){var t=TALHOES[+b.dataset.stal];
    resultsEl.style.display="none";searchEl.blur();
+   if(typeof geoMode!=="undefined"&&geoMode)exitGeoMap();
    map.setView(t.cen,Math.max(map.getZoom(),16));openTalhao(t)}});
 });
 document.addEventListener("click",function(e){
@@ -1262,7 +1435,8 @@ function ringContains(flat,lat,lng){
  return inside;
 }
 function talhaoAt(lat,lng){
- for(var i=0;i<TALHOES.length;i++){var t=TALHOES[i];
+ var cell=talGrid[Math.floor(lng/GRID_CELL)+","+Math.floor(lat/GRID_CELL)]||[];
+ for(var i=0;i<cell.length;i++){var t=cell[i];
   if(excluded[t.farm.key])continue;
   if(lng<t.bbox[0]||lng>t.bbox[2]||lat<t.bbox[1]||lat>t.bbox[3])continue;
   for(var r=0;r<t.rings.length;r++)if(ringContains(t.rings[r],lat,lng))return t;}
@@ -1312,11 +1486,11 @@ function onGPS(pos){
 }
 function toggleGPS(center){
  if(gpsWatch!=null&&!center){
-  navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;followGPS=false;
+  navigator.geolocation.clearWatch(gpsWatch);gpsWatch=null;followGPS=false;store("mfs_gps_on",false);
   $("gpsbtn").classList.remove("on");$("gpsbanner").style.display="none";return;
  }
  if(!navigator.geolocation){toast("Este aparelho não liberou o GPS para a página.");return}
- followGPS=true;$("gpsbtn").classList.add("on");
+ followGPS=true;store("mfs_gps_on",true);$("gpsbtn").classList.add("on");
  toast("Buscando sua posição no GPS...");
  if(gpsWatch==null){
   gpsWatch=navigator.geolocation.watchPosition(onGPS,function(err){
@@ -1601,7 +1775,7 @@ function computeTiles(farmKeys){
  var sel=farmKeys?{}:null;
  if(sel)farmKeys.forEach(function(k){sel[k]=1});
  var set={},list=[];
- for(var z=12;z<=17;z++){
+ for(var z=9;z<=17;z++){
   for(var i=0;i<TALHOES.length;i++){var t=TALHOES[i];
    if(sel&&!sel[t.farm.key])continue;
    if(!sel&&excluded[t.farm.key])continue;
@@ -1628,7 +1802,7 @@ function startDownload(farmKeys){
   var scope=farmKeys?(farmKeys.length===1?farmByKey[farmKeys[0]].name:farmKeys.length+" fazendas escolhidas")
    :"todas as fazendas";
   confirmModal("Baixar mapa offline?",
-   "<b>"+esc(scope)+"</b><br>"+fmtInt(tiles.length)+" recortes de satélite (zoom 12 a 17, com margem de 200 m ao redor dos talhões; aproximando além do 17, o app amplia o recorte do 17).<br>"+
+   "<b>"+esc(scope)+"</b><br>"+fmtInt(tiles.length)+" recortes de satélite (zoom 9 a 17, com margem de 200 m ao redor dos talhões; aproximando além do 17, o app amplia o recorte do 17).<br>"+
    "Tamanho estimado: <b>cerca de "+fmtInt(dlEstimateMB(tiles.length))+" MB</b>, guardados no aparelho.<br><br>"+
    "Faça isso no <b>Wi-Fi</b>. Pode pausar e continuar depois: o que já baixou não baixa de novo.",
    "Baixar agora").then(function(ok){
@@ -1696,7 +1870,7 @@ function panelOffline(){
    "<button class='bigbtn danger' id='dlcancel'>Cancelar</button></div>";
  }else{
   html+="<button class='bigbtn' id='dlall'>Baixar mapa offline — todas as fazendas</button>"+
-   "<p class='note'>Cerca de <b>19,6 mil recortes, uns 380 MB</b> no Wi-Fi, uma única vez. "+
+   "<p class='note'>Cerca de <b>19,7 mil recortes, uns 380 MB</b> no Wi-Fi, uma única vez. "+
    "Depois disso o satélite abre sem sinal em todas as fazendas. No zoom máximo, acima do 17, a imagem é o recorte do 17 ampliado — fica mais suave, mas não some.</p>"+
    "<h3 style='margin:18px 0 0'>Ou baixe só as fazendas da visita</h3>"+
    "<input type='search' id='selfarm' placeholder='Buscar fazenda para adicionar...'>"+
@@ -1709,6 +1883,10 @@ function panelOffline(){
    "<button class='bigbtn sec' id='dlprepare'>Preparar o app para abrir sem internet</button>"+
    "<button class='bigbtn danger' id='dldelete'>Apagar pacote offline do aparelho</button>";
  }
+ html+="<h3 style='margin:22px 0 6px'>Mapas GeoPDF (estilo Avenza)</h3>"+
+  "<p class='note'>Na ficha de cada fazenda, o botão <b>Mapa GeoPDF</b> mostra o mapa como <b>uma imagem única</b> com satélite, limites e rótulos — guardada no aparelho, ela <b>abre na hora</b> e o GPS aparece por cima, mesmo sem sinal. Aqui você também importa um GeoPDF do pacote de reserva.</p>"+
+  "<button class='bigbtn' id='geoimport'>Importar GeoPDF do aparelho</button>"+
+  "<h3 style='margin:18px 0 4px'>Mapas guardados</h3><div id='savedmaps'><p class='note'>Carregando...</p></div>";
  html+="<h3 style='margin:22px 0 6px'>Instalar no iPhone pelo Safari</h3>"+
   "<p class='note'>Esta é a versão do Safari: os nomes das fazendas vêm <b>sem nomes de pessoas</b>, só nome da fazenda, código, área e talhões no formato 9482-8. Ela funciona <b>offline</b> depois de baixar o pacote no Wi-Fi.</p>"+
   "<p class='note'>1. Abra esta página no <b>Safari</b> do iPhone, ainda no Wi-Fi.<br>"+
@@ -1736,7 +1914,9 @@ function panelOffline(){
     "Apagar pacote",true).then(function(ok){
     if(!ok)return;
     caches.delete(TILE_CACHE).then(function(){
-     store("mfs_offline_meta",null);toast("Pacote offline apagado.");panelOffline()});
+     tileCacheP=null;tileBlobP={};
+     store("mfs_offline_meta",null);store("mfs_overview_v1",null);
+     toast("Pacote offline apagado.");panelOffline()});
    })};
   var sel=$("selfarm");
   sel.addEventListener("input",function(){
@@ -1756,6 +1936,8 @@ function panelOffline(){
     panelOffline()}});
  }
  $("dlappfile").onclick=downloadStandaloneApp;
+ $("geoimport").onclick=function(){$("geofile").click()};
+ fillSavedMaps();
 }
 function refreshOfflineStatus(){
  if(window.caches){
@@ -1779,7 +1961,7 @@ function registerSW(){
  navigator.serviceWorker.register("sw.js").then(function(){
   swState="ativo — o app abre sem internet";
  }).catch(function(){
-  navigator.serviceWorker.register("data:application/javascript;base64,LyogTWFwYXMgZGFzIEZhemVuZGFzIFNhZmFyaSDigJQgc2VydmljZSB3b3JrZXIKICAgR3VhcmRhIG8gYXBwIGUgb3MgcmVjb3J0ZXMgZGUgc2F0w6lsaXRlIHBhcmEgYWJyaXIgZSBuYXZlZ2FyIHNlbSBpbnRlcm5ldC4gKi8KdmFyIEFQUF9DQUNIRSA9ICdtZnMtYXBwLXYxJzsKdmFyIFRJTEVfQ0FDSEUgPSAnbWYtdGlsZXMtdjEnOwpzZWxmLmFkZEV2ZW50TGlzdGVuZXIoJ2luc3RhbGwnLCBmdW5jdGlvbiAoZSkgewogIGUud2FpdFVudGlsKGNhY2hlcy5vcGVuKEFQUF9DQUNIRSkudGhlbihmdW5jdGlvbiAoYykgewogICAgcmV0dXJuIGMuYWRkQWxsKFsnLi8nLCAnYXNzZXRzL2ljb24ucG5nJ10pLmNhdGNoKGZ1bmN0aW9uICgpIHt9KTsKICB9KS50aGVuKGZ1bmN0aW9uICgpIHsgcmV0dXJuIHNlbGYuc2tpcFdhaXRpbmcoKTsgfSkpOwp9KTsKc2VsZi5hZGRFdmVudExpc3RlbmVyKCdhY3RpdmF0ZScsIGZ1bmN0aW9uIChlKSB7CiAgZS53YWl0VW50aWwoc2VsZi5jbGllbnRzLmNsYWltKCkpOwp9KTsKc2VsZi5hZGRFdmVudExpc3RlbmVyKCdmZXRjaCcsIGZ1bmN0aW9uIChlKSB7CiAgdmFyIHVybCA9IGUucmVxdWVzdC51cmw7CiAgaWYgKHVybC5pbmRleE9mKCdXb3JsZF9JbWFnZXJ5JykgPj0gMCkgewogICAgZS5yZXNwb25kV2l0aChjYWNoZXMub3BlbihUSUxFX0NBQ0hFKS50aGVuKGZ1bmN0aW9uIChjKSB7CiAgICAgIHJldHVybiBjLm1hdGNoKGUucmVxdWVzdCkudGhlbihmdW5jdGlvbiAoaGl0KSB7CiAgICAgICAgaWYgKGhpdCkgcmV0dXJuIGhpdDsKICAgICAgICByZXR1cm4gZmV0Y2goZS5yZXF1ZXN0KS50aGVuKGZ1bmN0aW9uIChyKSB7CiAgICAgICAgICBpZiAoci5vaykgewogICAgICAgICAgICAvKiBuw6NvIGd1YXJkYSBvIHJlY29ydGUgY2luemEgInNlbSBpbWFnZW0iIGRhIEVzcmkgKDIuNTIxIGJ5dGVzKToKICAgICAgICAgICAgICAgYSBww6FnaW5hIHVzYSBvIHJlY29ydGUgZG8gem9vbSBtZW5vciBubyBsdWdhciBkZWxlICovCiAgICAgICAgICAgIHIuY2xvbmUoKS5ibG9iKCkudGhlbihmdW5jdGlvbiAoYikgewogICAgICAgICAgICAgIGlmIChiLnNpemUgIT09IDI1MjEpIGMucHV0KGUucmVxdWVzdCwgci5jbG9uZSgpKTsKICAgICAgICAgICAgfSkuY2F0Y2goZnVuY3Rpb24gKCkge30pOwogICAgICAgICAgfQogICAgICAgICAgcmV0dXJuIHI7CiAgICAgICAgfSkuY2F0Y2goZnVuY3Rpb24gKCkgewogICAgICAgICAgLyogc2VtIHNpbmFsIGUgc2VtIGNhY2hlOiA0MDQgbGltcG8gcGFyYSBhIHDDoWdpbmEgY2FpcgogICAgICAgICAgICAgcGFyYSBvIHJlY29ydGUgcGFpIGd1YXJkYWRvIG5vIHBhY290ZSBvZmZsaW5lICovCiAgICAgICAgICByZXR1cm4gbmV3IFJlc3BvbnNlKCcnLCB7IHN0YXR1czogNDA0IH0pOwogICAgICAgIH0pOwogICAgICB9KTsKICAgIH0pKTsKICAgIHJldHVybjsKICB9CiAgZS5yZXNwb25kV2l0aChjYWNoZXMubWF0Y2goZS5yZXF1ZXN0KS50aGVuKGZ1bmN0aW9uIChoaXQpIHsKICAgIHJldHVybiBoaXQgfHwgZmV0Y2goZS5yZXF1ZXN0KS50aGVuKGZ1bmN0aW9uIChyKSB7CiAgICAgIHZhciBjbG9uZSA9IHIuY2xvbmUoKTsKICAgICAgY2FjaGVzLm9wZW4oQVBQX0NBQ0hFKS50aGVuKGZ1bmN0aW9uIChjKSB7IGMucHV0KGUucmVxdWVzdCwgY2xvbmUpOyB9KTsKICAgICAgcmV0dXJuIHI7CiAgICB9KS5jYXRjaChmdW5jdGlvbiAoKSB7IHJldHVybiBjYWNoZXMubWF0Y2goJy4vJyk7IH0pOwogIH0pKTsKfSk7Cg==",{scope:"./"}).then(function(){
+  navigator.serviceWorker.register("data:application/javascript;base64,LyogTWFwYXMgZGFzIEZhemVuZGFzIFNhZmFyaSDigJQgc2VydmljZSB3b3JrZXIKICAgQWJyZSBvIGFwcCBlIG9zIHJlY29ydGVzIGRlIHNhdMOpbGl0ZSBkaXJldG8gZG8gY2FjaGUgZG8gYXBhcmVsaG8KICAgKGNhY2hlLWZpcnN0KSwgc2VtIGVzcGVyYXIgYSByZWRlOiBlbSBtb2RvIGF2acOjbyBvIG1hcGEgYXBhcmVjZSBuYQogICBob3JhLiBDb20gaW50ZXJuZXQsIG8gYXBwIHNlIGF0dWFsaXphIGVtIHNlZ3VuZG8gcGxhbm8uICovCnZhciBBUFBfQ0FDSEUgPSAnbWZzLWFwcC12Mic7CnZhciBUSUxFX0NBQ0hFID0gJ21mLXRpbGVzLXYxJzsKc2VsZi5hZGRFdmVudExpc3RlbmVyKCdpbnN0YWxsJywgZnVuY3Rpb24gKGUpIHsKICBlLndhaXRVbnRpbChjYWNoZXMub3BlbihBUFBfQ0FDSEUpLnRoZW4oZnVuY3Rpb24gKGMpIHsKICAgIHJldHVybiBjLmFkZEFsbChbJy4vJywgJ2Fzc2V0cy9pY29uLnBuZyddKS5jYXRjaChmdW5jdGlvbiAoKSB7fSk7CiAgfSkudGhlbihmdW5jdGlvbiAoKSB7IHJldHVybiBzZWxmLnNraXBXYWl0aW5nKCk7IH0pKTsKfSk7CnNlbGYuYWRkRXZlbnRMaXN0ZW5lcignYWN0aXZhdGUnLCBmdW5jdGlvbiAoZSkgewogIGUud2FpdFVudGlsKGNhY2hlcy5rZXlzKCkudGhlbihmdW5jdGlvbiAoa2V5cykgewogICAgcmV0dXJuIFByb21pc2UuYWxsKGtleXMubWFwKGZ1bmN0aW9uIChrKSB7CiAgICAgIC8qIGxpbXBhIHPDsyB2ZXJzw7VlcyBhbnRpZ2FzIGRvIGFwcDsgbyBwYWNvdGUgZGUgc2F0w6lsaXRlIGZpY2EgKi8KICAgICAgaWYgKGsuaW5kZXhPZignbWZzLWFwcC0nKSA9PT0gMCAmJiBrICE9PSBBUFBfQ0FDSEUpIHJldHVybiBjYWNoZXMuZGVsZXRlKGspOwogICAgICByZXR1cm4gbnVsbDsKICAgIH0pKTsKICB9KS50aGVuKGZ1bmN0aW9uICgpIHsgcmV0dXJuIHNlbGYuY2xpZW50cy5jbGFpbSgpOyB9KSk7Cn0pOwpzZWxmLmFkZEV2ZW50TGlzdGVuZXIoJ2ZldGNoJywgZnVuY3Rpb24gKGUpIHsKICBpZiAoZS5yZXF1ZXN0Lm1ldGhvZCAhPT0gJ0dFVCcpIHJldHVybjsKICB2YXIgdXJsID0gZS5yZXF1ZXN0LnVybDsKICBpZiAodXJsLmluZGV4T2YoJ1dvcmxkX0ltYWdlcnknKSA+PSAwKSB7CiAgICBlLnJlc3BvbmRXaXRoKGNhY2hlcy5vcGVuKFRJTEVfQ0FDSEUpLnRoZW4oZnVuY3Rpb24gKGMpIHsKICAgICAgcmV0dXJuIGMubWF0Y2goZS5yZXF1ZXN0KS50aGVuKGZ1bmN0aW9uIChoaXQpIHsKICAgICAgICBpZiAoaGl0KSByZXR1cm4gaGl0OwogICAgICAgIHJldHVybiBmZXRjaChlLnJlcXVlc3QpLnRoZW4oZnVuY3Rpb24gKHIpIHsKICAgICAgICAgIGlmIChyLm9rKSB7CiAgICAgICAgICAgIC8qIG7Do28gZ3VhcmRhIG8gcmVjb3J0ZSBjaW56YSAic2VtIGltYWdlbSIgZGEgRXNyaSAoMi41MjEgYnl0ZXMpOgogICAgICAgICAgICAgICBhIHDDoWdpbmEgdXNhIG8gcmVjb3J0ZSBkbyB6b29tIG1lbm9yIG5vIGx1Z2FyIGRlbGUgKi8KICAgICAgICAgICAgdmFyIGxlbiA9IHIuaGVhZGVycy5nZXQoJ2NvbnRlbnQtbGVuZ3RoJyk7CiAgICAgICAgICAgIGlmICghbGVuIHx8ICtsZW4gIT09IDI1MjEpIGMucHV0KGUucmVxdWVzdCwgci5jbG9uZSgpKTsKICAgICAgICAgIH0KICAgICAgICAgIHJldHVybiByOwogICAgICAgIH0pLmNhdGNoKGZ1bmN0aW9uICgpIHsKICAgICAgICAgIC8qIHNlbSBzaW5hbCBlIHNlbSBjYWNoZTogNDA0IGxpbXBvIHBhcmEgYSBww6FnaW5hIGNhaXIKICAgICAgICAgICAgIHBhcmEgbyByZWNvcnRlIHBhaSBndWFyZGFkbyBubyBwYWNvdGUgb2ZmbGluZSAqLwogICAgICAgICAgcmV0dXJuIG5ldyBSZXNwb25zZSgnJywgeyBzdGF0dXM6IDQwNCB9KTsKICAgICAgICB9KTsKICAgICAgfSk7CiAgICB9KSk7CiAgICByZXR1cm47CiAgfQogIC8qIGFwcDogY2FjaGUgcHJpbWVpcm8gKGFicmUgbmEgaG9yYSksIHJlZGUgYXR1YWxpemEgZW0gc2VndW5kbyBwbGFubyAqLwogIGUucmVzcG9uZFdpdGgoY2FjaGVzLm1hdGNoKGUucmVxdWVzdCkudGhlbihmdW5jdGlvbiAoaGl0KSB7CiAgICB2YXIgbmV0d29yayA9IGZldGNoKGUucmVxdWVzdCkudGhlbihmdW5jdGlvbiAocikgewogICAgICBpZiAociAmJiByLm9rKSB7CiAgICAgICAgdmFyIGNsb25lID0gci5jbG9uZSgpOwogICAgICAgIGNhY2hlcy5vcGVuKEFQUF9DQUNIRSkudGhlbihmdW5jdGlvbiAoYykgeyBjLnB1dChlLnJlcXVlc3QsIGNsb25lKTsgfSk7CiAgICAgIH0KICAgICAgcmV0dXJuIHI7CiAgICB9KS5jYXRjaChmdW5jdGlvbiAoKSB7CiAgICAgIHJldHVybiBoaXQgfHwgY2FjaGVzLm1hdGNoKCcuLycpOwogICAgfSk7CiAgICByZXR1cm4gaGl0IHx8IG5ldHdvcms7CiAgfSkpOwp9KTsK",{scope:"./"}).then(function(){
    swState="ativo — o app abre sem internet";
   }).catch(function(){
    swState="guardado no aparelho (tiles e dados); instale pela tela inicial para abrir sem sinal";
@@ -1851,140 +2033,121 @@ function pdfDecode(blob){
   img.src=src;
  });
 }
-async function generateFarmPDF(f){
- if(pdfBusy){toast("Já estou gerando um PDF — espera ele terminar.");return}
- pdfBusy=true;
- var t0=Date.now();
- try{
-  pdfProgress(0.02,"Gerando o PDF de "+f.name+"...");
-  await pdfYield();
-  var padLng=(f.bbox[2]-f.bbox[0])*0.08+0.001,padLat=(f.bbox[3]-f.bbox[1])*0.08+0.001;
-  var w=f.bbox[0]-padLng,e=f.bbox[2]+padLng,s=f.bbox[1]-padLat,n=f.bbox[3]+padLat;
-  /* zoom do mosaico pelo tamanho da fazenda: z17 nas pequenas, z16/z15
-     nas maiores — menos recortes, canvas de no máximo ~1600 px */
-  var z=17;
-  while(z>12&&Math.max(mercX(e,z)-mercX(w,z),mercY(s,z)-mercY(n,z))>1600)z--;
-  var x0=mercX(w,z),x1=mercX(e,z),y0=mercY(n,z),y1=mercY(s,z);
-  var dimX=x1-x0,dimY=y1-y0,maxDim=Math.max(dimX,dimY);
-  var sc=maxDim>1600?1600/maxDim:(maxDim<850?Math.min(2,850/maxDim):1);
-  if(dimX*sc<420)sc=Math.min(420/dimX,1600/dimY);
-  if(dimY*sc<360)sc=Math.min(360/dimY,1600/dimX);
-  var W=Math.round(dimX*sc),H=Math.round(dimY*sc);
-  var titleH=W<560?78:92,canvas=document.createElement("canvas");
-  canvas.width=W;canvas.height=H+titleH;
-  var ctx=canvas.getContext("2d");
-  ctx.fillStyle="#22301f";ctx.fillRect(0,titleH,W,H);
-  var tiles=[];
-  for(var tx=Math.floor(x0/256);tx<=Math.floor(x1/256);tx++)
-   for(var ty=Math.floor(y0/256);ty<=Math.floor(y1/256);ty++)
-    tiles.push({tx:tx,ty:ty,url:tileUrl(z,tx,ty)});
-  var total=tiles.length,done=0,failed=0;
-  function bump(){
-   done++;
-   pdfProgress(0.05+0.8*done/total,"Recortes carregados: "+done+" de "+total);
-  }
-  async function drawPdfTile(blob,tx,ty,crop){
-   try{
-    var bmp=await pdfDecode(blob);
-    var dx=(tx*256-x0)*sc,dy=titleH+(ty*256-y0)*sc,dw=256*sc+1;
-    if(crop)ctx.drawImage(bmp,crop[0],crop[1],crop[2],crop[2],dx,dy,dw,dw);
-    else ctx.drawImage(bmp,dx,dy,dw,dw);
-    if(bmp.close)bmp.close();
+/* Monta a imagem única da fazenda: mosaico de satélite dos recortes
+   guardados, limites na cor da fazenda e rótulos código-número · área,
+   cerca de 1600 px no lado maior. Serve para o arquivo GeoPDF (com faixa
+   de título) e para o modo Mapa GeoPDF (sem título, georreferenciada). */
+async function renderFarmImage(f,opts){
+ opts=opts||{};
+ var prog=opts.onProgress||function(){};
+ prog(0.02,"Gerando o mapa de "+f.name+"...");
+ await pdfYield();
+ var padLng=(f.bbox[2]-f.bbox[0])*0.08+0.001,padLat=(f.bbox[3]-f.bbox[1])*0.08+0.001;
+ var w=f.bbox[0]-padLng,e=f.bbox[2]+padLng,s=f.bbox[1]-padLat,n=f.bbox[3]+padLat;
+ var z=17;
+ while(z>12&&Math.max(mercX(e,z)-mercX(w,z),mercY(s,z)-mercY(n,z))>1600)z--;
+ var x0=mercX(w,z),x1=mercX(e,z),y0=mercY(n,z),y1=mercY(s,z);
+ var dimX=x1-x0,dimY=y1-y0,maxDim=Math.max(dimX,dimY);
+ var sc=maxDim>1600?1600/maxDim:(maxDim<850?Math.min(2,850/maxDim):1);
+ if(dimX*sc<420)sc=Math.min(420/dimX,1600/dimY);
+ if(dimY*sc<360)sc=Math.min(360/dimY,1600/dimX);
+ var W=Math.round(dimX*sc),H=Math.round(dimY*sc);
+ var titleH=opts.title?(W<560?78:92):0;
+ var canvas=document.createElement("canvas");
+ canvas.width=W;canvas.height=H+titleH;
+ var ctx=canvas.getContext("2d");
+ ctx.fillStyle="#22301f";ctx.fillRect(0,titleH,W,H);
+ var tiles=[];
+ for(var tx=Math.floor(x0/256);tx<=Math.floor(x1/256);tx++)
+  for(var ty=Math.floor(y0/256);ty<=Math.floor(y1/256);ty++)
+   tiles.push({tx:tx,ty:ty,url:tileUrl(z,tx,ty)});
+ var total=tiles.length,done=0,failed=0;
+ function bump(){
+  done++;
+  prog(0.05+0.8*done/total,"Recortes carregados: "+done+" de "+total);
+ }
+ async function drawPdfTile(blob,tx,ty,crop){
+  try{
+   var bmp=await pdfDecode(blob);
+   var dx=(tx*256-x0)*sc,dy=titleH+(ty*256-y0)*sc,dw=256*sc+1;
+   if(crop)ctx.drawImage(bmp,crop[0],crop[1],crop[2],crop[2],dx,dy,dw,dw);
+   else ctx.drawImage(bmp,dx,dy,dw,dw);
+   if(bmp.close)bmp.close();
+   return true;
+  }catch(err){return false}
+ }
+ var cache=await tileCache();
+ async function pdfCacheBlob(url){
+  if(!cache)return null;
+  try{
+   var hit=await cache.match(url);
+   if(!hit)return null;
+   var blob=await hit.blob();
+   return blob&&blob.size!==ESRI_EMPTY_TILE_BYTES?blob:null;
+  }catch(err){return null}
+ }
+ async function drawParentFromCache(tx,ty){
+  for(var dz=1;z-dz>=9;dz++){
+   var s2=Math.pow(2,dz),ax=Math.floor(tx/s2),ay=Math.floor(ty/s2);
+   var blob=await pdfCacheBlob(tileUrl(z-dz,ax,ay));
+   if(!blob)continue;
+   var crop=256/s2;
+   if(await drawPdfTile(blob,tx,ty,[(tx-ax*s2)*crop,(ty-ay*s2)*crop,crop]))
     return true;
-   }catch(err){return false}
   }
-  /* abre o cache do pacote offline uma vez só */
-  var cache=null;
-  if(window.caches){try{cache=await caches.open(TILE_CACHE)}catch(err){}}
-  async function cacheBlob(url){
-   if(!cache)return null;
-   try{
-    var hit=await cache.match(url);
-    if(!hit)return null;
-    var blob=await hit.blob();
-    return blob&&blob.size!==ESRI_EMPTY_TILE_BYTES?blob:null;
-   }catch(err){return null}
-  }
-  /* recorte pai guardado (zoom menor) recortado e ampliado: cobre o
-     recorte que falta sem baixar nada */
-  async function drawParentFromCache(tx,ty){
-   for(var dz=1;z-dz>=10;dz++){
-    var s2=Math.pow(2,dz),ax=Math.floor(tx/s2),ay=Math.floor(ty/s2);
-    var blob=await cacheBlob(tileUrl(z-dz,ax,ay));
-    if(!blob)continue;
-    var crop=256/s2;
-    if(await drawPdfTile(blob,tx,ty,[(tx-ax*s2)*crop,(ty-ay*s2)*crop,crop]))
-     return true;
+  return false;
+ }
+ prog(0.05,"Recortes carregados: 0 de "+total);
+ var missing=[];
+ await pdfPool(tiles,12,async function(t){
+  var blob=await pdfCacheBlob(t.url);
+  if(blob&&await drawPdfTile(blob,t.tx,t.ty))bump();
+  else missing.push(t);
+ });
+ if(missing.length){
+  var dlDeadline=Date.now()+25000;
+  await pdfPool(missing,6,async function(t){
+   var ok=await drawParentFromCache(t.tx,t.ty);
+   if(!ok&&navigator.onLine&&Date.now()<dlDeadline){
+    try{
+     var blob=await fetchTileBlob(t.url,8000);
+     ok=await drawPdfTile(blob,t.tx,t.ty);
+    }catch(err){}
    }
-   return false;
-  }
-  pdfProgress(0.05,"Recortes carregados: 0 de "+total);
-  /* 1) primeiro os recortes já guardados no pacote offline */
-  var missing=[];
-  await pdfPool(tiles,12,async function(t){
-   var blob=await cacheBlob(t.url);
-   if(blob&&await drawPdfTile(blob,t.tx,t.ty))bump();
-   else missing.push(t);
+   if(!ok)failed++;
+   bump();
   });
-  /* 2) os que faltam: pai guardado primeiro; download só do resto,
-     em paralelo com limite de 6, sem repetição e com teto de espera */
-  if(missing.length){
-   /* teto para a fase de download: sinal fraco não trava o PDF */
-   var dlDeadline=Date.now()+25000;
-   await pdfPool(missing,6,async function(t){
-    var ok=await drawParentFromCache(t.tx,t.ty);
-    if(!ok&&navigator.onLine&&Date.now()<dlDeadline){
-     try{
-      var ctrl=window.AbortController?new AbortController():null;
-      var timer=ctrl?setTimeout(function(){ctrl.abort()},8000):null;
-      var r=await fetch(t.url,ctrl?{signal:ctrl.signal}:undefined);
-      if(timer)clearTimeout(timer);
-      if(r.ok){
-       var blob=await r.blob();
-       if(blob.size!==ESRI_EMPTY_TILE_BYTES){
-        if(cache)cache.put(t.url,new Response(blob,
-         {headers:{"Content-Type":blob.type||"image/jpeg"}})).catch(function(){});
-        ok=await drawPdfTile(blob,t.tx,t.ty);
-       }
-      }
-     }catch(err){}
-    }
-    if(!ok)failed++;
-    bump();
-   });
-  }
-  pdfProgress(0.88,"Desenhando limites e rótulos...");
-  await pdfYield();
-  function px(lng){return (mercX(lng,z)-x0)*sc}
-  function py(lat){return titleH+(mercY(lat,z)-y0)*sc}
-  /* limites na cor da fazenda: contorno grosso, preenchimento leve, divisa fina */
-  function trace(t){ctx.beginPath();
-   t.rings.forEach(function(flat){
-    for(var i=0;i<flat.length;i+=2){
-     var X=px(flat[i+1]),Y=py(flat[i]);
-     if(i===0)ctx.moveTo(X,Y);else ctx.lineTo(X,Y);}
-    ctx.closePath();});}
-  var lw=Math.min(1.4,Math.max(0.7,sc));
-  f.talhoes.forEach(function(t){trace(t);
-   ctx.fillStyle=hexA(f.color,.20);ctx.fill();});
-  f.talhoes.forEach(function(t){trace(t);
-   ctx.strokeStyle=f.color;ctx.lineWidth=5*lw;ctx.lineJoin="round";ctx.stroke();});
-  f.talhoes.forEach(function(t){trace(t);
-   ctx.fillStyle=hexA(f.color,.14);ctx.fill();
-   ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=1.4*lw;ctx.stroke();});
-  /* rótulos código-número · área */
-  ctx.textAlign="center";ctx.textBaseline="middle";
-  var fs=Math.max(15,Math.min(24,W/46));
-  ctx.font="700 "+fs+"px -apple-system,Helvetica,Arial,sans-serif";
-  f.talhoes.forEach(function(t){
-   var label=talLabel(t),tw=ctx.measureText(label).width+18,th=fs+12;
-   var cx=px(t.cen[1]),cy=py(t.cen[0]);
-   ctx.fillStyle="rgba(255,255,255,.94)";
-   roundRect(ctx,cx-tw/2,cy-th/2,tw,th,th/2);ctx.fill();
-   ctx.strokeStyle=f.color;ctx.lineWidth=3;ctx.stroke();
-   ctx.fillStyle="#10211a";ctx.fillText(label,cx,cy+1);
-  });
-  /* título, norte, escala, atribuição */
+ }
+ prog(0.88,"Desenhando limites e rótulos...");
+ await pdfYield();
+ function px(lng){return (mercX(lng,z)-x0)*sc}
+ function py(lat){return titleH+(mercY(lat,z)-y0)*sc}
+ function trace(t){ctx.beginPath();
+  t.rings.forEach(function(flat){
+   for(var i=0;i<flat.length;i+=2){
+    var X=px(flat[i+1]),Y=py(flat[i]);
+    if(i===0)ctx.moveTo(X,Y);else ctx.lineTo(X,Y);}
+   ctx.closePath();});}
+ var lw=Math.min(1.4,Math.max(0.7,sc));
+ f.talhoes.forEach(function(t){trace(t);
+  ctx.fillStyle=hexA(f.color,.20);ctx.fill();});
+ f.talhoes.forEach(function(t){trace(t);
+  ctx.strokeStyle=f.color;ctx.lineWidth=5*lw;ctx.lineJoin="round";ctx.stroke();});
+ f.talhoes.forEach(function(t){trace(t);
+  ctx.fillStyle=hexA(f.color,.14);ctx.fill();
+  ctx.strokeStyle="rgba(255,255,255,.85)";ctx.lineWidth=1.4*lw;ctx.stroke();});
+ ctx.textAlign="center";ctx.textBaseline="middle";
+ var fs=Math.max(15,Math.min(24,W/46));
+ ctx.font="700 "+fs+"px -apple-system,Helvetica,Arial,sans-serif";
+ f.talhoes.forEach(function(t){
+  var label=talLabel(t),tw=ctx.measureText(label).width+18,th=fs+12;
+  var cx=px(t.cen[1]),cy=py(t.cen[0]);
+  ctx.fillStyle="rgba(255,255,255,.94)";
+  roundRect(ctx,cx-tw/2,cy-th/2,tw,th,th/2);ctx.fill();
+  ctx.strokeStyle=f.color;ctx.lineWidth=3;ctx.stroke();
+  ctx.fillStyle="#10211a";ctx.fillText(label,cx,cy+1);
+ });
+ if(opts.title){
   ctx.fillStyle="#0e1a12";ctx.fillRect(0,0,W,titleH);
   ctx.fillStyle=f.color;ctx.fillRect(0,titleH-6,W,6);
   ctx.textAlign="left";ctx.fillStyle="#fff";
@@ -1997,47 +2160,379 @@ async function generateFarmPDF(f){
   ctx.fillStyle="#cfe3d3";
   ctx.fillText("cód. "+f.code+" · "+fmt(f.ha)+" ha · "+f.n+" talhões · LIMITE_ALCON · Montanha/ES · "+
    new Date().toLocaleDateString("pt-BR"),26,titleH/2+24);
-  var nx=W-52,ny=titleH+52;
-  ctx.fillStyle="rgba(8,20,12,.8)";ctx.beginPath();ctx.arc(nx,ny,34,0,7);ctx.fill();
-  ctx.fillStyle="#fff";ctx.beginPath();
-  ctx.moveTo(nx,ny-24);ctx.lineTo(nx+10,ny+8);ctx.lineTo(nx,ny+1);ctx.lineTo(nx-10,ny+8);
-  ctx.closePath();ctx.fill();
-  ctx.font="800 20px Helvetica,Arial,sans-serif";ctx.textAlign="center";
-  ctx.fillText("N",nx,ny+24);
-  var mpp=156543.03392*Math.cos(f.cen[0]*Math.PI/180)/Math.pow(2,z)/sc;
-  var barM=[100,200,500,1000,2000].filter(function(m){return m/mpp<W*0.35}).pop()||100;
-  var barW=barM/mpp,bx=26,by=titleH+H-34;
-  ctx.fillStyle="rgba(255,255,255,.92)";ctx.fillRect(bx,by,barW/2,9);
-  ctx.fillStyle="#10211a";ctx.fillRect(bx+barW/2,by,barW/2,9);
-  ctx.strokeStyle="#10211a";ctx.lineWidth=1.5;ctx.strokeRect(bx,by,barW,9);
-  ctx.font="700 16px Helvetica,Arial,sans-serif";ctx.textAlign="left";
-  ctx.fillStyle="#fff";ctx.shadowColor="rgba(0,0,0,.8)";ctx.shadowBlur=4;
-  ctx.fillText(barM>=1000?fmt(barM/1000,barM%1000?1:0)+" km":barM+" m",bx,by-14);
-  ctx.textAlign="right";ctx.font="13px Helvetica,Arial,sans-serif";
-  ctx.fillText("Imagens © Esri, Maxar, Earthstar Geographics",W-16,titleH+H-14);
-  ctx.shadowBlur=0;
+ }
+ var nx=W-52,ny=titleH+52;
+ ctx.fillStyle="rgba(8,20,12,.8)";ctx.beginPath();ctx.arc(nx,ny,34,0,7);ctx.fill();
+ ctx.fillStyle="#fff";ctx.beginPath();
+ ctx.moveTo(nx,ny-24);ctx.lineTo(nx+10,ny+8);ctx.lineTo(nx,ny+1);ctx.lineTo(nx-10,ny+8);
+ ctx.closePath();ctx.fill();
+ ctx.font="800 20px Helvetica,Arial,sans-serif";ctx.textAlign="center";
+ ctx.fillText("N",nx,ny+24);
+ var mpp=156543.03392*Math.cos(f.cen[0]*Math.PI/180)/Math.pow(2,z)/sc;
+ var barM=[100,200,500,1000,2000].filter(function(m){return m/mpp<W*0.35}).pop()||100;
+ var barW=barM/mpp,bx=26,by=titleH+H-34;
+ ctx.fillStyle="rgba(255,255,255,.92)";ctx.fillRect(bx,by,barW/2,9);
+ ctx.fillStyle="#10211a";ctx.fillRect(bx+barW/2,by,barW/2,9);
+ ctx.strokeStyle="#10211a";ctx.lineWidth=1.5;ctx.strokeRect(bx,by,barW,9);
+ ctx.font="700 16px Helvetica,Arial,sans-serif";ctx.textAlign="left";
+ ctx.fillStyle="#fff";ctx.shadowColor="rgba(0,0,0,.8)";ctx.shadowBlur=4;
+ ctx.fillText(barM>=1000?fmt(barM/1000,barM%1000?1:0)+" km":barM+" m",bx,by-14);
+ ctx.textAlign="right";ctx.font="13px Helvetica,Arial,sans-serif";
+ ctx.fillText("Imagens © Esri, Maxar, Earthstar Geographics",W-16,titleH+H-14);
+ ctx.shadowBlur=0;
+ return {canvas:canvas,W:W,H:H,titleH:titleH,failed:failed,
+  geo:{w:w,e:e,s:s,n:n}};
+}
+async function generateFarmPDF(f){
+ if(pdfBusy){toast("Já estou gerando um mapa — espera ele terminar.");return}
+ pdfBusy=true;
+ var t0=Date.now();
+ try{
+  var r=await renderFarmImage(f,{title:true,onProgress:pdfProgress});
   pdfProgress(0.95,"Gerando o PDF...");
   await pdfYield();
   var jpegBlob=await new Promise(function(res){
-   canvas.toBlob(res,"image/jpeg",0.82)});
+   r.canvas.toBlob(res,"image/jpeg",0.82)});
   if(!jpegBlob)throw new Error("toBlob");
   var buf=await jpegBlob.arrayBuffer();
-  var pdf=buildGeoPDF(new Uint8Array(buf),W,H+titleH,titleH,
-   {w:w,e:e,s:s,n:n},f);
+  var pdf=buildGeoPDF(new Uint8Array(buf),r.W,r.H+r.titleH,r.titleH,r.geo,f);
   downloadBlob(new Blob([pdf],{type:"application/pdf"}),
    "FAZ-"+f.name.replace(/^FAZ\.\s*/,"").replace(/[^A-Za-z0-9]+/g,"-")+"-"+f.code+"-GeoPDF.pdf");
   var secs=((Date.now()-t0)/1000).toFixed(1).replace(".",",");
   pdfProgress(1,"PDF pronto em "+secs+" s");
   setTimeout(function(){pdfProgress(null)},1400);
   toast("GeoPDF gerado em "+secs+" s: abre no Avenza com GPS e serve para imprimir."+
-   (failed?" Atenção: "+failed+" recorte(s) ficaram sem satélite — baixe o pacote offline no Wi-Fi.":""),
-   failed?6500:5200);
+   (r.failed?" Atenção: "+r.failed+" recorte(s) ficaram sem satélite — baixe o pacote offline no Wi-Fi.":""),
+   r.failed?6500:5200);
  }catch(err){
   pdfProgress(null);
   toast("Falha ao montar o GeoPDF — confira o sinal ou baixe o pacote offline antes.",5200);
  }finally{
   pdfBusy=false;
  }
+}
+
+/* ===== modo Mapa GeoPDF (estilo Avenza) =====
+   A imagem única da fazenda, guardada no IndexedDB do aparelho, entra como
+   imageOverlay georreferenciado: pan e zoom instantâneos, GPS e aviso do
+   talhão atual por cima. Também importa GeoPDF do aparelho (pacote de
+   reserva) lendo o dicionário geoespacial VP/Measure (GPTS/LPTS/BBox). */
+var geoMode=null,geoDBP=null;
+function geoDB(){
+ if(!window.indexedDB)return Promise.reject(new Error("sem IndexedDB"));
+ if(!geoDBP)geoDBP=new Promise(function(res,rej){
+  var req=indexedDB.open("mfs-geopdf",1);
+  req.onupgradeneeded=function(){
+   req.result.createObjectStore("meta",{keyPath:"id"});
+   req.result.createObjectStore("maps",{keyPath:"id"});
+  };
+  req.onsuccess=function(){res(req.result)};
+  req.onerror=function(){rej(req.error)};
+ });
+ return geoDBP;
+}
+function geoPut(meta,blob){
+ return geoDB().then(function(db){return new Promise(function(res,rej){
+  var tx=db.transaction(["meta","maps"],"readwrite");
+  tx.objectStore("meta").put(meta);
+  tx.objectStore("maps").put({id:meta.id,blob:blob});
+  tx.oncomplete=function(){res()};
+  tx.onerror=function(){rej(tx.error)};
+ })});
+}
+function geoGet(id){
+ return geoDB().then(function(db){return new Promise(function(res,rej){
+  var tx=db.transaction(["meta","maps"],"readonly"),out={};
+  var r1=tx.objectStore("meta").get(id);
+  r1.onsuccess=function(){out.meta=r1.result};
+  var r2=tx.objectStore("maps").get(id);
+  r2.onsuccess=function(){out.blob=r2.result?r2.result.blob:null};
+  tx.oncomplete=function(){res(out.meta&&out.blob?out:null)};
+  tx.onerror=function(){rej(tx.error)};
+ })});
+}
+function geoAllMeta(){
+ return geoDB().then(function(db){return new Promise(function(res,rej){
+  var req=db.transaction("meta","readonly").objectStore("meta").getAll();
+  req.onsuccess=function(){
+   res((req.result||[]).sort(function(a,b){
+    return String(b.date).localeCompare(String(a.date))}))};
+  req.onerror=function(){rej(req.error)};
+ })});
+}
+function geoDelete(id){
+ return geoDB().then(function(db){return new Promise(function(res,rej){
+  var tx=db.transaction(["meta","maps"],"readwrite");
+  tx.objectStore("meta").delete(id);
+  tx.objectStore("maps").delete(id);
+  tx.oncomplete=function(){res()};
+  tx.onerror=function(){rej(tx.error)};
+ })});
+}
+function fmtSize(n){
+ return n>=1048576?fmt(n/1048576,1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
+}
+function clearGeoOverlay(){
+ if(!geoMode)return;
+ map.removeLayer(geoMode.overlay);
+ URL.revokeObjectURL(geoMode.url);
+ geoMode=null;
+}
+function showGeoMap(meta,blob,fit){
+ clearGeoOverlay();
+ var url=URL.createObjectURL(blob);
+ var bounds=[[meta.bounds.s,meta.bounds.w],[meta.bounds.n,meta.bounds.e]];
+ var overlay=L.imageOverlay(url,bounds,{interactive:false});
+ overlay.addTo(map);
+ if(currentBase&&map.hasLayer(currentBase))map.removeLayer(currentBase);
+ [polyOuter,polyInner,highlightLayer].forEach(function(g){
+  if(g&&map.hasLayer(g))map.removeLayer(g)});
+ if(map.hasLayer(labelLayer))map.removeLayer(labelLayer);
+ geoMode={id:meta.id,meta:meta,overlay:overlay,url:url};
+ $("geoname").textContent=meta.name;
+ $("geosub").textContent=meta.kind==="farm"
+  ?"Mapa GeoPDF · cód. "+meta.code+" · imagem única guardada no aparelho"
+  :"GeoPDF importado · imagem única guardada no aparelho";
+ $("geobar").style.display="flex";
+ $("stats").style.display="none";
+ store("mfs_last_geo",meta.id);
+ if(fit)map.fitBounds(bounds,{padding:[24,24]});
+ overlay.on("load",markTilesReady);
+ markPolysReady();
+ if(store("mfs_gps_on")&&gpsWatch==null)toggleGPS(true);
+}
+function exitGeoMap(opts){
+ if(!geoMode)return;
+ clearGeoOverlay();
+ $("geobar").style.display="none";
+ $("stats").style.display="block";
+ store("mfs_last_geo",null);
+ if(!(opts&&opts.skipBasemap)){
+  if(currentBase){
+   if(!map.hasLayer(currentBase))currentBase.addTo(map);
+   currentBase.bringToBack();
+  }else setBasemap(settings.basemap||"satelite");
+ }
+ if(!map.hasLayer(labelLayer))labelLayer.addTo(map);
+ renderPolygons();
+}
+$("geoexit").onclick=function(){exitGeoMap()};
+async function openGeoFarmMap(f){
+ closeSheet();
+ var id="farm:"+f.key;
+ try{
+  var rec=await geoGet(id);
+  if(rec){showGeoMap(rec.meta,rec.blob,true);
+   toast("Mapa GeoPDF de "+f.name+" — guardado no aparelho, abriu na hora.");
+   return}
+ }catch(e){}
+ if(pdfBusy){toast("Já estou gerando um mapa — espera ele terminar.");return}
+ pdfBusy=true;
+ var t0=Date.now();
+ try{
+  var r=await renderFarmImage(f,{title:false,onProgress:pdfProgress});
+  pdfProgress(0.95,"Guardando o mapa no aparelho...");
+  var blob=await new Promise(function(res){
+   r.canvas.toBlob(res,"image/jpeg",0.82)});
+  if(!blob)throw new Error("toBlob");
+  var meta={id:id,kind:"farm",farmKey:f.key,name:f.name,code:f.code,
+   size:blob.size,w:r.W,h:r.H,bounds:r.geo,date:new Date().toISOString()};
+  try{await geoPut(meta,blob)}catch(e){}
+  var secs=((Date.now()-t0)/1000).toFixed(1).replace(".",",");
+  pdfProgress(1,"Mapa GeoPDF pronto em "+secs+" s — guardado no aparelho");
+  setTimeout(function(){pdfProgress(null)},1400);
+  showGeoMap(meta,blob,true);
+  if(r.failed)toast("Atenção: "+r.failed+" recorte(s) ficaram sem satélite — baixe o pacote offline no Wi-Fi e gere de novo apagando o mapa guardado.",6500);
+ }catch(err){
+  pdfProgress(null);
+  toast("Falha ao gerar o mapa GeoPDF — confira o sinal ou baixe o pacote offline antes.",5200);
+ }finally{
+  pdfBusy=false;
+ }
+}
+function restoreLastGeoMap(){
+ var id=store("mfs_last_geo");
+ if(!id)return Promise.resolve(false);
+ return geoGet(id).then(function(rec){
+  if(rec&&rec.meta.bounds){showGeoMap(rec.meta,rec.blob,false);return true}
+  store("mfs_last_geo",null);return false;
+ }).catch(function(){return false});
+}
+/* --- importar GeoPDF do aparelho --- */
+function parseGeoPDF(buf){
+ var bytes=new Uint8Array(buf);
+ var txt=new TextDecoder("iso-8859-1").decode(bytes);
+ function numsAfter(tag){
+  var i=txt.indexOf(tag);if(i<0)return null;
+  var m=txt.slice(i,i+500).match(/\[([^\]]+)\]/);
+  if(!m)return null;
+  var nums=m[1].trim().split(/\s+/).map(Number).filter(isFinite);
+  return nums.length?nums:null;
+ }
+ var gpts=numsAfter("/GPTS"),bbox=numsAfter("/BBox"),
+     mediabox=numsAfter("/MediaBox"),bounds=null;
+ if(gpts&&gpts.length>=8){
+  var lats=[],lngs=[];
+  for(var i=0;i+1<gpts.length;i+=2){lats.push(gpts[i]);lngs.push(gpts[i+1])}
+  bounds={s:Math.min.apply(null,lats),n:Math.max.apply(null,lats),
+          w:Math.min.apply(null,lngs),e:Math.max.apply(null,lngs)};
+  if(!(bounds.s>=-90&&bounds.n<=90&&bounds.w>=-180&&bounds.e<=180&&
+       bounds.n>bounds.s&&bounds.e>bounds.w))bounds=null;
+ }
+ /* maior imagem JPEG embutida (os GeoPDFs do pacote de reserva são assim):
+    lê direto do arquivo, sem precisar de internet */
+ var best=null,re=/\/Subtype\s*\/Image([\s\S]{0,800}?)\bstream\r?\n/g,m;
+ while((m=re.exec(txt))){
+  var dict=m[1];
+  if(dict.indexOf("DCTDecode")<0)continue;
+  var len=null,lm=dict.match(/\/Length\s+(\d+)\s+(\d+)\s+R/);
+  if(lm){
+   var om=txt.match(new RegExp("\\n"+lm[1]+"\\s+"+lm[2]+"\\s+obj\\s*(\\d+)"));
+   if(om)len=+om[1];
+  }else{
+   lm=dict.match(/\/Length\s+(\d+)/);
+   if(lm)len=+lm[1];
+  }
+  if(!len)continue;
+  var wm=dict.match(/\/Width\s+(\d+)/),hm=dict.match(/\/Height\s+(\d+)/);
+  if(!best||len>best.len)best={start:m.index+m[0].length,len:len,
+   w:wm?+wm[1]:0,h:hm?+hm[1]:0};
+ }
+ var blob=best?new Blob([bytes.slice(best.start,best.start+best.len)],
+  {type:"image/jpeg"}):null;
+ return {bounds:bounds,bbox:bbox,mediabox:mediabox,blob:blob};
+}
+async function cropBlobToBBox(blob,bbox,mediabox){
+ if(!bbox||!mediabox||bbox.length<4||mediabox.length<4)return blob;
+ var pw=mediabox[2]-mediabox[0],ph=mediabox[3]-mediabox[1];
+ if(pw<=0||ph<=0)return blob;
+ var fx0=(bbox[0]-mediabox[0])/pw,fx1=(bbox[2]-mediabox[0])/pw;
+ var fyTop=1-(bbox[3]-mediabox[1])/ph,fyBot=1-(bbox[1]-mediabox[1])/ph;
+ if(fx0<=0.001&&fx1>=0.999&&fyTop<=0.001&&fyBot>=0.999)return blob;
+ var img=await pdfDecode(blob);
+ var iw=img.width,ih=img.height;
+ var sx=Math.max(0,fx0*iw),sy=Math.max(0,fyTop*ih);
+ var sw=Math.min(iw-sx,(fx1-fx0)*iw),sh=Math.min(ih-sy,(fyBot-fyTop)*ih);
+ if(sw<10||sh<10)return blob;
+ var canvas=document.createElement("canvas");
+ canvas.width=Math.round(sw);canvas.height=Math.round(sh);
+ canvas.getContext("2d").drawImage(img,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
+ if(img.close)img.close();
+ var out=await new Promise(function(res){
+  canvas.toBlob(res,"image/jpeg",0.85)});
+ return out||blob;
+}
+function loadPdfJs(){
+ if(window.pdfjsLib)return Promise.resolve(window.pdfjsLib);
+ return new Promise(function(res,rej){
+  var sc=document.createElement("script");
+  sc.src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+  sc.onload=function(){
+   window.pdfjsLib.GlobalWorkerOptions.workerSrc=
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+   res(window.pdfjsLib)};
+  sc.onerror=rej;
+  document.head.appendChild(sc);
+ });
+}
+async function renderPdfWithPdfJs(buf,bbox,mediabox){
+ var lib=await loadPdfJs();
+ var pdf=await lib.getDocument({data:buf.slice(0)}).promise;
+ var page=await pdf.getPage(1);
+ var vp1=page.getViewport({scale:1});
+ var scale=1600/Math.max(vp1.width,vp1.height);
+ var vp=page.getViewport({scale:scale});
+ var canvas=document.createElement("canvas");
+ canvas.width=Math.round(vp.width);canvas.height=Math.round(vp.height);
+ await page.render({canvasContext:canvas.getContext("2d"),viewport:vp}).promise;
+ var blob=await new Promise(function(res){
+  canvas.toBlob(res,"image/jpeg",0.85)});
+ if(!blob)throw new Error("render");
+ return cropBlobToBBox(blob,bbox,mediabox||[0,0,vp1.width,vp1.height]);
+}
+var geoViewerUrl=null;
+function showGeoViewer(meta,blob){
+ if(geoViewerUrl)URL.revokeObjectURL(geoViewerUrl);
+ geoViewerUrl=URL.createObjectURL(blob);
+ $("gvtitle").textContent=meta.name;
+ $("gvimg").src=geoViewerUrl;
+ $("gvnote").textContent="Este GeoPDF não tem coordenadas (sem georreferência): "+
+  "dá para ver a imagem, mas o GPS não aparece sobre ela.";
+ $("geoviewer").style.display="flex";
+}
+$("gvclose").onclick=function(){
+ $("geoviewer").style.display="none";
+ if(geoViewerUrl){URL.revokeObjectURL(geoViewerUrl);geoViewerUrl=null}
+};
+async function importGeoPDFFile(file){
+ toast("Lendo o GeoPDF...");
+ try{
+  var buf=await file.arrayBuffer();
+  var parsed=parseGeoPDF(buf),blob=parsed.blob;
+  if(blob)blob=await cropBlobToBBox(blob,parsed.bbox,parsed.mediabox);
+  else blob=await renderPdfWithPdfJs(buf,parsed.bbox,parsed.mediabox);
+  var meta={id:"imp:"+Date.now(),kind:"import",
+   name:file.name.replace(/\.pdf$/i,""),size:blob.size,
+   bounds:parsed.bounds,date:new Date().toISOString()};
+  try{await geoPut(meta,blob)}catch(e){}
+  closeSheet();
+  if(meta.bounds){
+   showGeoMap(meta,blob,true);
+   toast("GeoPDF importado e guardado — GPS aparece sobre o mapa.",5200);
+  }else{
+   showGeoViewer(meta,blob);
+   toast("GeoPDF guardado, mas sem coordenadas: o GPS não aparece sobre ele.",6000);
+  }
+  fillSavedMaps();
+ }catch(err){
+  toast("Não consegui ler esse GeoPDF. Os do pacote de reserva abrem sem internet; outros formatos precisam de internet na primeira leitura.",6500);
+ }
+}
+$("geofile").addEventListener("change",function(){
+ var f=this.files&&this.files[0];this.value="";
+ if(f)importGeoPDFFile(f);
+});
+function fillSavedMaps(){
+ var box=$("savedmaps");if(!box)return;
+ geoAllMeta().then(function(list){
+  if(!list.length){
+   box.innerHTML="<p class='note'>Nenhum mapa guardado ainda. Abra a ficha de uma fazenda e toque em <b>Mapa GeoPDF</b>, ou importe um GeoPDF acima.</p>";
+   return;
+  }
+  box.innerHTML=list.map(function(mt){
+   return "<div class='listitem'><span class='grow'><b>"+esc(mt.name)+"</b>"+
+    "<div class='sub'>"+(mt.kind==="farm"?"Mapa da fazenda · cód. "+mt.code:"GeoPDF importado")+
+    (mt.bounds?"":" · sem coordenadas")+" · "+fmtSize(mt.size)+" · "+
+    new Date(mt.date).toLocaleDateString("pt-BR")+"</div></span>"+
+    "<button class='iconbtn' data-geoopen='"+esc(mt.id)+"' aria-label='Abrir mapa' style='width:auto;padding:0 14px;font-size:15px;font-weight:700'>Abrir</button>"+
+    "<button class='iconbtn red' data-geodel='"+esc(mt.id)+"' aria-label='Apagar mapa'>✕</button></div>";
+  }).join("");
+  box.querySelectorAll("[data-geoopen]").forEach(function(b){
+   b.onclick=function(){
+    geoGet(b.dataset.geoopen).then(function(rec){
+     if(!rec){toast("Mapa não encontrado no aparelho.");fillSavedMaps();return}
+     closeSheet();
+     if(rec.meta.bounds)showGeoMap(rec.meta,rec.blob,true);
+     else showGeoViewer(rec.meta,rec.blob);
+    }).catch(function(){toast("Não consegui abrir o mapa guardado.")});
+   }});
+  box.querySelectorAll("[data-geodel]").forEach(function(b){
+   b.onclick=function(){
+    var id=b.dataset.geodel;
+    confirmModal("Apagar mapa guardado?",
+     "A imagem guardada deste mapa sai do aparelho. Dá para gerar ou importar de novo depois.",
+     "Apagar mapa",true).then(function(ok){
+     if(!ok)return;
+     geoDelete(id).then(function(){
+      if(geoMode&&geoMode.id===id)exitGeoMap();
+      if(store("mfs_last_geo")===id)store("mfs_last_geo",null);
+      toast("Mapa guardado apagado.");fillSavedMaps();
+     }).catch(function(){toast("Não consegui apagar o mapa.")});
+    });
+   }});
+ }).catch(function(){
+  box.innerHTML="<p class='note'>Este navegador não guarda mapas no aparelho.</p>";
+ });
 }
 function hexA(hex,a){
  var r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);
@@ -2122,22 +2617,37 @@ $("layersbtn").onclick=function(){panelCamadas()};
 $("offlinebtn").onclick=function(){panelOffline()};
 window.addEventListener("online",function(){
  toast("Internet de volta.");
- if(currentBase===basemaps.satelite)currentBase.redraw();
+ if(!geoMode&&currentBase===basemaps.satelite&&map.hasLayer(currentBase))
+  currentBase.redraw();
+ setTimeout(prefetchOverview,1500);
 });
 window.addEventListener("offline",function(){
+ tileFetchCtrls.forEach(function(c){try{c.abort()}catch(e){}});
+ tileFetchCtrls=[];
  toast("Sem internet — usando o pacote guardado no aparelho.",4600)});
-setBasemap(settings.basemap||"satelite");
 updateStats();
-renderPolygons();
-renderPoints();
-renderTracks();
-registerSW();
-if(window.caches){
- caches.open(TILE_CACHE).then(function(c){return c.keys()}).then(function(keys){
-  if(keys.length<50&&navigator.onLine)
-   setTimeout(function(){toast("No Wi-Fi, toque em Offline e baixe o pacote de satélite para usar sem sinal em campo.",6500)},1200);
- }).catch(function(){});
+preloadInitialTiles();
+var appStarted=false;
+function startNormalMap(){
+ if(appStarted)return;appStarted=true;
+ if(!currentBase)setBasemap(settings.basemap||"satelite");
+ requestAnimationFrame(function(){
+  renderPolygons();renderPoints();renderTracks()});
 }
+/* se o último uso foi um Mapa GeoPDF, abre já nele, na última vista */
+if(store("mfs_last_geo")&&window.indexedDB){
+ setTimeout(startNormalMap,700);
+ restoreLastGeoMap().then(function(shown){
+  if(shown&&!appStarted){
+   appStarted=true;renderPoints();renderTracks();
+  }else if(!shown)startNormalMap();
+ }).catch(startNormalMap);
+}else startNormalMap();
+registerSW();
+if(!store("mfs_offline_meta")&&navigator.onLine)
+ setTimeout(function(){
+  toast("No Wi-Fi, toque em Offline e baixe o pacote de satélite para usar sem sinal em campo.",6500)},1200);
+setTimeout(prefetchOverview,3000);
 </script>
 </body>
 </html>
