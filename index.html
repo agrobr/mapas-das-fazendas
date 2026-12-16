@@ -975,6 +975,9 @@ FARMS.forEach(function(f){f.talhoes.sort(function(a,b){return a.num-b.num})});
 var excluded={};(store("mfs_excluded")||[]).forEach(function(k){excluded[k]=1});
 var points=store("mfs_points")||[], tracks=store("mfs_tracks")||[];
 var settings=store("mfs_settings")||{basemap:"satelite",labels:true,fill:true};
+if(settings.labels===undefined)settings.labels=true;
+if(settings.userLabels===undefined)settings.userLabels=true;
+if(settings.fill===undefined)settings.fill=true;
 function saveAll(){store("mfs_excluded",Object.keys(excluded));store("mfs_points",points);
  store("mfs_tracks",tracks);store("mfs_settings",settings)}
 function talLabel(t){return (t.farm.code||0)+"-"+t.num+" · "+fmt(t.ha)+" ha"}
@@ -1495,6 +1498,10 @@ function openFarm(f){
   "<div class='rowbtns'><button class='bigbtn sec' id='fver'>Ver no mapa</button>"+
   "<button class='bigbtn sec' id='fpdf'>PDF da fazenda</button></div>"+
   "<button class='bigbtn sec' id='fdown'>Baixar satélite da fazenda</button>"+
+  "<h3 style='margin:16px 0 4px'>Baixar os talhões da fazenda</h3>"+
+  exportItemRow("farm",f.i)+
+  "<p class='note'>Um arquivo só, com um desenho para cada um dos "+
+  f.n+" talhões, para abrir no QGIS ou no Google Earth.</p>"+
   "<button class='bigbtn danger' id='fdel'>Excluir fazenda</button>"+
   "<h3 style='margin:18px 0 4px'>Talhões</h3>"+
   f.talhoes.map(function(t){
@@ -1506,6 +1513,7 @@ function openFarm(f){
  $("fpdf").onclick=function(){generateFarmPDF(f)};
  $("fdown").onclick=function(){startDownload([f.key])};
  $("fdel").onclick=function(){excludeFarm(f)};
+ bindExportItems();
  document.querySelectorAll("[data-tal]").forEach(function(b){
   b.onclick=function(){openTalhao(TALHOES[+b.dataset.tal])}});
 }
@@ -1516,15 +1524,23 @@ function openTalhao(t){
   "<div class='kv'><span>Código da fazenda</span><b>"+f.code+"</b></div>"+
   "<div class='kv'><span>Número do talhão</span><b>"+t.num+"</b></div>"+
   "<div class='kv'><span>Área</span><b>"+fmt(t.ha)+" ha</b></div>"+
+  "<div class='kv'><span>Perímetro</span><b>"+
+   fmtDist(talhaoFeature(t).perimM)+"</b></div>"+
   "<div class='kv'><span>Centro</span><b>"+t.cen[0].toFixed(6)+", "+t.cen[1].toFixed(6)+"</b></div>"+
   "<button class='bigbtn' id='tver'>Ver no mapa</button>"+
   "<button class='bigbtn sec' id='tfarm'>Abrir ficha da fazenda</button>"+
-  "<button class='bigbtn sec' id='tpdf'>PDF da fazenda</button>";
+  "<button class='bigbtn sec' id='tpdf'>PDF da fazenda</button>"+
+  "<h3 style='margin:16px 0 4px'>Baixar este talhão</h3>"+
+  exportItemRow("talhao",t.i)+
+  "<p class='note'>Arquivo com o desenho do talhão "+
+  esc(f.code+"-"+t.num)+", área e perímetro, para abrir no QGIS "+
+  "ou no Google Earth.</p>";
  openSheet(talLabel(t),html,null);
  $("tver").onclick=function(){closeSheet();
   map.fitBounds([[t.bbox[1],t.bbox[0]],[t.bbox[3],t.bbox[2]]],{padding:[40,40]})};
  $("tfarm").onclick=function(){openFarm(f)};
  $("tpdf").onclick=function(){generateFarmPDF(f)};
+ bindExportItems();
 }
 function excludeFarm(f){
  confirmModal("Excluir fazenda?",
@@ -1545,6 +1561,10 @@ function panelCamadas(){
   "</div><p class='note'>O pacote offline guarda a <b>imagem de satélite</b>. Os outros fundos precisam de internet.</p>"+
   "<label class='toggle'><input type='checkbox' id='tglfill' "+(settings.fill?"checked":"")+"> Preenchimento leve dos talhões</label>"+
   "<label class='toggle'><input type='checkbox' id='tgllabels' "+(settings.labels?"checked":"")+"> Nomes das fazendas e talhões</label>"+
+  "<label class='toggle'><input type='checkbox' id='tgluserlabels' "+(settings.userLabels?"checked":"")+"> Descrições dos polígonos</label>"+
+  "<p class='note'>Nome e área escritos sobre os polígonos desenhados, "+
+  "trilhas e pontos. Desligar esconde só os textos: os desenhos "+
+  "continuam no mapa e a ficha abre ao tocar neles.</p>"+
   importHtmlCamadas()+
   "<h3 style='margin:20px 0 4px'>Fazendas excluídas ("+exc.length+")</h3>"+
   (exc.length?exc.map(function(f){
@@ -1557,6 +1577,9 @@ function panelCamadas(){
   b.onclick=function(){setBasemap(b.dataset.base);panelCamadas()}});
  $("tglfill").onchange=function(){settings.fill=this.checked;saveAll();renderPolygons()};
  $("tgllabels").onchange=function(){settings.labels=this.checked;saveAll();renderPolygons()};
+ $("tgluserlabels").onchange=function(){
+  settings.userLabels=this.checked;saveAll();
+  renderUserPolygons();renderTracks();renderPoints();};
  document.querySelectorAll("[data-restore]").forEach(function(b){
   b.onclick=function(){delete excluded[b.dataset.restore];saveAll();updateStats();
    renderPolygons();panelCamadas();toast("Fazenda restaurada no mapa.")}});
@@ -1705,6 +1728,12 @@ function renderPoints(){
    html:'<svg class="ptmark" viewBox="0 0 24 24"><path d="M12 22s-7.5-6-7.5-11.5a7.5 7.5 0 1115 0C19.5 16 12 22 12 22z" fill="#ffcf3f" stroke="#5a4300" stroke-width="1.4"/><circle cx="12" cy="10.5" r="3" fill="#5a4300"/></svg>',
    iconSize:null})}).addTo(pointLayer);
   m.on("click",function(){panelPonto()});
+  if(settings.userLabels)
+   L.marker([p.lat,p.lng],{interactive:false,keyboard:false,
+    icon:L.divIcon({className:"",iconSize:null,
+     html:'<div class="tallabel" style="border-color:#ffcf3f;'+
+      'transform:translate(16px,-50%)">'+esc(p.name)+"</div>"})})
+    .addTo(pointLayer);
  });
 }
 function askPoint(latlng){
@@ -1806,6 +1835,15 @@ function renderTracks(){
  tracks.forEach(function(tr){
   L.polyline(tr.pts.map(function(x){return[x[0],x[1]]}),
    {color:"#ffcf3f",weight:4,opacity:.9}).addTo(trackLayer);
+  if(settings.userLabels&&tr.pts.length){
+   var mid=tr.pts[Math.floor(tr.pts.length/2)];
+   L.marker([mid[0],mid[1]],{interactive:false,keyboard:false,
+    icon:L.divIcon({className:"",iconSize:null,
+     html:'<div class="tallabel" style="border-color:#ffcf3f">'+
+      esc(tr.name)+" · "+
+      fmtDist(tr.dist||trackDistance(tr.pts))+"</div>"})})
+    .addTo(trackLayer);
+  }
  });
 }
 function panelTrilha(){
@@ -4040,8 +4078,10 @@ function buildKML(docName,features,defaultColor){
   var met=geomMetrics(f.geom),kind=geomKind(f.geom);
   var descLines=[];
   if(kind==="poligono"){
-   descLines.push("Área: "+fmt(met.areaHa,2)+" ha");
-   descLines.push("Perímetro: "+fmt(met.perimM,0)+" m");
+   descLines.push("Área: "+
+    fmt(f.areaHa!=null?f.areaHa:met.areaHa,2)+" ha");
+   descLines.push("Perímetro: "+
+    fmt(f.perimM!=null?f.perimM:met.perimM,0)+" m");
   }else if(kind==="linha"){
    descLines.push("Distância: "+fmt(met.perimM,0)+" m ("+
     fmt(met.perimM/1000,2)+" km)");
@@ -4422,12 +4462,13 @@ function buildSHPandSHX(shapeType,features){
  return{shp:shp,shx:shx};
 }
 function buildDBF(features){
- var fields=[
+ var fields=(features[0]&&features[0].dbfFields)||[
   {name:"NOME",type:"C",length:80,decimals:0},
   {name:"AREA_HA",type:"N",length:14,decimals:4},
   {name:"PERIM_M",type:"N",length:14,decimals:2}
  ];
- var headerLen=32+fields.length*32+1,recordLen=1+80+14+14;
+ var headerLen=32+fields.length*32+1;
+ var recordLen=1+fields.reduce(function(s,fd){return s+fd.length},0);
  var buf=new Uint8Array(headerLen+features.length*recordLen+1);
  var dv=new DataView(buf.buffer),now=new Date();
  buf[0]=0x03;buf[1]=now.getFullYear()-1900;
@@ -4445,18 +4486,31 @@ function buildDBF(features){
  features.forEach(function(f,i){
   var p=headerLen+i*recordLen;
   buf[p]=0x20;
-  var name=String(f.name||"");
-  var nameBytes=enc.encode(name);
-  while(nameBytes.length>80){
-   name=name.slice(0,-1);nameBytes=enc.encode(name)}
-  for(var q=0;q<80;q++)buf[p+1+q]=0x20;
-  buf.set(nameBytes,p+1);
-  var met=geomMetrics(f.geom);
-  var area=met.areaHa.toFixed(4),perim=met.perimM.toFixed(2);
-  var areaBytes=enc.encode(area.slice(-14)),perimBytes=enc.encode(perim.slice(-14));
-  for(q=0;q<14;q++){buf[p+81+q]=0x20;buf[p+95+q]=0x20}
-  buf.set(areaBytes,p+81+14-areaBytes.length);
-  buf.set(perimBytes,p+95+14-perimBytes.length);
+  var met=geomMetrics(f.geom),off=p+1;
+  fields.forEach(function(fd){
+   var value;
+   if(f.props&&f.props[fd.name]!==undefined&&f.props[fd.name]!==null)
+    value=f.props[fd.name];
+   else if(fd.name==="NOME")value=f.name||"";
+   else if(fd.name==="AREA_HA")
+    value=f.areaHa!=null?f.areaHa:met.areaHa;
+   else if(fd.name==="PERIM_M")
+    value=f.perimM!=null?f.perimM:met.perimM;
+   else value=fd.type==="N"?0:"";
+   for(var q=0;q<fd.length;q++)buf[off+q]=0x20;
+   if(fd.type==="N"){
+    var num=Number(value);
+    var text=isFinite(num)?num.toFixed(fd.decimals||0):"0";
+    var numBytes=enc.encode(text.slice(-fd.length));
+    buf.set(numBytes,off+fd.length-numBytes.length);
+   }else{
+    var str=String(value),strBytes=enc.encode(str);
+    while(strBytes.length>fd.length){
+     str=str.slice(0,-1);strBytes=enc.encode(str)}
+    buf.set(strBytes,off);
+   }
+   off+=fd.length;
+  });
  });
  buf[buf.length-1]=0x1A;
  return buf;
@@ -4613,6 +4667,37 @@ function openImportedFeature(layer,f){
  openSheet(f.name||"Desenho importado",html,null);
  bindExportItems();
 }
+/* talhão do LIMITE_ALCON como feição para baixar: geometria completa
+   embutida no app (todos os vértices guardados), área oficial da ficha
+   e perímetro calculado do desenho */
+var TALHAO_DBF_FIELDS=[
+ {name:"FAZENDA",type:"N",length:10,decimals:0},
+ {name:"NOME_FAZ",type:"C",length:80,decimals:0},
+ {name:"TALHAO",type:"C",length:20,decimals:0},
+ {name:"AREA_HA",type:"N",length:14,decimals:4},
+ {name:"PERIM_M",type:"N",length:14,decimals:2}
+];
+function talhaoFeature(t){
+ var f=t.farm,codeNum=f.code+"-"+t.num;
+ var polys=t.rings.map(function(flat){
+  var ring=[];
+  for(var i=0;i<flat.length;i+=2)ring.push([flat[i+1],flat[i]]);
+  return[closeRing(ring)];
+ });
+ var geom=polys.length===1?
+  {type:"Polygon",coordinates:polys[0]}:
+  {type:"MultiPolygon",coordinates:polys};
+ var perimM=geomMetrics(geom).perimM;
+ return{name:codeNum,
+  desc:"Fazenda: "+f.name+"\nCódigo da fazenda: "+f.code+
+   "\nTalhão: "+codeNum,
+  props:{FAZENDA:f.code,NOME_FAZ:f.name,TALHAO:codeNum,
+   AREA_HA:Number(t.ha.toFixed(4)),
+   PERIM_M:Number(perimM.toFixed(2))},
+  dbfFields:TALHAO_DBF_FIELDS,
+  areaHa:t.ha,perimM:perimM,
+  color:f.color,geom:geom};
+}
 function polygonFeature(p){
  return{name:p.name,
   desc:"Polígono "+(p.method==="gps"?"marcado pelo GPS":"desenhado no mapa")+
@@ -4643,11 +4728,14 @@ function renderUserPolygons(){
    if(mode){onMapTap(ev.latlng);return}
    openUserPolygon(p.id);
   });
-  var cen=polygonCentroid(p.pts);
-  L.marker(cen,{interactive:false,keyboard:false,icon:L.divIcon({
-   className:"",iconSize:null,
-   html:'<div class="tallabel" style="border-color:'+p.color+'">'+
-    esc(p.name)+" · "+fmt(p.areaHa,2)+" ha</div>"})}).addTo(userPolyLayer);
+  if(settings.userLabels){
+   var cen=polygonCentroid(p.pts);
+   L.marker(cen,{interactive:false,keyboard:false,icon:L.divIcon({
+    className:"",iconSize:null,
+    html:'<div class="tallabel" style="border-color:'+p.color+'">'+
+     esc(p.name)+" · "+fmt(p.areaHa,2)+" ha</div>"})})
+    .addTo(userPolyLayer);
+  }
  });
 }
 function polygonCentroid(pts){
@@ -4720,7 +4808,15 @@ function exportFeatures(docName,features,color,format){
  }
 }
 function exportItem(kind,id,format){
- if(kind==="polygon"){
+ if(kind==="talhao"){
+  var t=TALHOES[+id];
+  if(t)exportFeatures(t.farm.code+"-"+t.num,
+   [talhaoFeature(t)],t.farm.color,format);
+ }else if(kind==="farm"){
+  var f=FARMS[+id];
+  if(f)exportFeatures(f.name+" - cod. "+f.code,
+   f.talhoes.map(talhaoFeature),f.color,format);
+ }else if(kind==="polygon"){
   var p=userPolygons.filter(function(x){return String(x.id)===id})[0];
   if(p)exportFeatures(p.name,[polygonFeature(p)],p.color,format);
  }else if(kind==="track"){
@@ -5338,9 +5434,35 @@ function geoSelfTest(){
   var a1=geomMetrics(feat.geom).areaHa,
       a2=geomMetrics(parsed.features[0].geom).areaHa;
   if(Math.abs(a1-a2)>0.01)throw new Error("área do shape divergiu");
+  /* talhão e fazenda do LIMITE_ALCON: gerar e reler */
+  var tf=talhaoFeature(TALHOES[0]);
+  var tkml=buildKML(tf.name,[tf],tf.color);
+  if(tkml.indexOf("<name>"+tf.name+"</name>")<0||
+     tkml.indexOf("FAZENDA")<0)
+   throw new Error("KML do talhão sem nome/campos");
+  var tback=parseKML(tkml);
+  if(tback.features.length!==1||tback.features[0].name!==tf.name)
+   throw new Error("KML do talhão não releu");
+  var tshape=buildShapeZip(tf.name,[tf]);
+  var tparsed=parseImportedEntries(
+   unzipEntries(tshape.buffer.slice(tshape.byteOffset,
+    tshape.byteOffset+tshape.byteLength)),tf.name+".zip");
+  var tp=tparsed.features[0]&&tparsed.features[0].props;
+  if(!tp||tp.TALHAO!==tf.name||tp.FAZENDA!==TALHOES[0].farm.code||
+     Math.abs(tp.AREA_HA-TALHOES[0].ha)>0.001||!(tp.PERIM_M>0))
+   throw new Error("shape do talhão sem os campos esperados");
+  var farm0=FARMS.filter(function(x){return x.talhoes.length>1})[0];
+  var fshape=buildShapeZip("fazenda-teste",
+   farm0.talhoes.map(talhaoFeature));
+  var fparsed=parseImportedEntries(
+   unzipEntries(fshape.buffer.slice(fshape.byteOffset,
+    fshape.byteOffset+fshape.byteLength)),"fazenda-teste.zip");
+  if(fparsed.features.length!==farm0.talhoes.length)
+   throw new Error("shape da fazenda com nº de talhões errado");
   if(window.console)console.info(
    "Teste interno OK: KML, KMZ e shape gerados e relidos · área "+
-   a1.toFixed(2)+" ha");
+   a1.toFixed(2)+" ha · talhão "+tf.name+" e fazenda cód. "+
+   farm0.code+" ("+farm0.talhoes.length+" talhões) idem");
   return true;
  }catch(err){
   if(window.console)console.warn("Teste interno falhou:",err.message);
