@@ -857,6 +857,22 @@ label.lbl{display:block;color:#9db8a4;font-size:14px;margin:12px 0 2px}
  #modal .card{width:460px;border-radius:22px}
  #searchwrap{max-width:560px}
 }
+
+/* importar / desenhar / baixar */
+#nav button{font-size:11px;letter-spacing:-.2px}
+#nav button svg{width:24px;height:24px}
+#modebar .rowbtns{flex-wrap:wrap}
+#modebar .rowbtns .bigbtn{flex:1 1 28%;font-size:15.5px;padding:10px 6px}
+#modebar .msg{line-height:1.35}
+.exp-row{margin:6px 0 2px}
+.exp-row .bigbtn{min-height:46px;font-size:13.5px;padding:8px 4px;margin:0}
+.toggle.mini{min-height:44px;font-size:15px;padding:2px 0}
+.swatches{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 4px}
+.swatch{width:46px;height:46px;border-radius:14px;border:3px solid transparent}
+.swatch.on{border-color:#fff;outline:2px solid #2fbf71}
+.vtx{width:30px;height:30px;border-radius:50%;background:#fff;border:4px solid #2fbf71;
+ transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.vtx.sel{background:#ffe600}
 </style>
 </head>
 <body>
@@ -874,6 +890,7 @@ label.lbl{display:block;color:#9db8a4;font-size:14px;margin:12px 0 2px}
 <div id="gpsbanner"></div>
 <div id="geobar"><div class="georow"><div class="geoinfo"><b id="geoname"></b><small id="geosub"></small></div><button id="geoexit">Mapa normal</button></div><div id="geopagerow"><button class="geopbtn nav" id="geoprev" aria-label="Página anterior">‹</button><button class="geopbtn" id="geopages">Páginas</button><button class="geopbtn" id="geogpspage" aria-label="Abrir na página do meu GPS">Meu GPS</button><button class="geopbtn nav" id="geonext" aria-label="Próxima página">›</button></div></div>
 <input type="file" id="geofile" accept="application/pdf,.pdf" hidden>
+<input type="file" id="importfile" hidden multiple accept=".zip,.kmz,.kml,.geojson,.json,.shp,.shx,.dbf,.prj,.cpg">
 <div id="geoviewer"><div class="gvhead"><b id="gvtitle"></b><button id="gvpages">Páginas</button><button id="gvclose" class="xbtn" aria-label="Fechar">✕</button></div><div class="gvbody"><img id="gvimg" alt="Mapa GeoPDF importado"></div><p class="gvnote" id="gvnote"></p></div>
 
 <div id="sidebtns">
@@ -890,6 +907,7 @@ label.lbl{display:block;color:#9db8a4;font-size:14px;margin:12px 0 2px}
  <button data-panel="ponto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-5.5-7-11a7 7 0 1114 0c0 5.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.8"/></svg>Ponto</button>
  <button data-panel="medir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="9" width="20" height="6" rx="1" transform="rotate(-18 12 12)"/><path d="M7 8.5l1 2M11 7.5l1 2M15 6.5l1 2"/></svg>Medir</button>
  <button data-panel="trilha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="19" r="2.4"/><circle cx="19" cy="5" r="2.4"/><path d="M7 17.5C11 15 8 10 12 8.5c2-.8 3.5-1 4.6-1.2" stroke-dasharray="3 3"/></svg>Trilha</button>
+ <button data-panel="poligono"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 5v8l-8 5-8-5V8z"/><circle cx="12" cy="3" r="1.6" fill="currentColor"/><circle cx="20" cy="8" r="1.6" fill="currentColor"/><circle cx="20" cy="16" r="1.6" fill="currentColor"/><circle cx="12" cy="21" r="1.6" fill="currentColor"/><circle cx="4" cy="16" r="1.6" fill="currentColor"/><circle cx="4" cy="8" r="1.6" fill="currentColor"/></svg>Polígono</button>
  <button data-panel="offline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5"/><path d="M4 19h16"/></svg>Offline</button>
 </nav>
 
@@ -963,7 +981,7 @@ function talLabel(t){return (t.farm.code||0)+"-"+t.num+" · "+fmt(t.ha)+" ha"}
 function farmLabel(f){return f.name+" · cód. "+f.code+" · "+fmt(f.ha)+" ha"}
 
 /* ===== mapa e fundos ===== */
-var TILE_CACHE="mf-tiles-v1", APP_CACHE="mfs-app-v3";
+var TILE_CACHE="mf-tiles-v1", APP_CACHE="mfs-app-v4";
 /* Satélite Esri: recorte nativo até o zoom 17 (é o que o pacote offline guarda,
    zoom 12 a 17). O mapa pode aproximar até 20: acima de 17 o Leaflet amplia
    o recorte nativo do 17 em vez de pedir recorte que não existe e deixar a
@@ -1527,6 +1545,7 @@ function panelCamadas(){
   "</div><p class='note'>O pacote offline guarda a <b>imagem de satélite</b>. Os outros fundos precisam de internet.</p>"+
   "<label class='toggle'><input type='checkbox' id='tglfill' "+(settings.fill?"checked":"")+"> Preenchimento leve dos talhões</label>"+
   "<label class='toggle'><input type='checkbox' id='tgllabels' "+(settings.labels?"checked":"")+"> Nomes das fazendas e talhões</label>"+
+  importHtmlCamadas()+
   "<h3 style='margin:20px 0 4px'>Fazendas excluídas ("+exc.length+")</h3>"+
   (exc.length?exc.map(function(f){
     return "<div class='listitem'><span class='dot' style='background:"+f.color+"'></span>"+
@@ -1541,6 +1560,7 @@ function panelCamadas(){
  document.querySelectorAll("[data-restore]").forEach(function(b){
   b.onclick=function(){delete excluded[b.dataset.restore];saveAll();updateStats();
    renderPolygons();panelCamadas();toast("Fazenda restaurada no mapa.")}});
+ bindCamadasImport();
 }
 
 /* ===== busca ===== */
@@ -1672,6 +1692,7 @@ function setMode(m,msg,btns){
 function onMapTap(latlng){
  if(mode==="point")askPoint(latlng);
  else if(mode==="measure")measureAdd(latlng);
+ else if(mode==="track"||mode==="poly"||mode==="gpspoly")drawTap(latlng);
 }
 map.on("click",function(e){if(mode)onMapTap(e.latlng)});
 
@@ -1790,18 +1811,23 @@ function renderTracks(){
 function panelTrilha(){
  var html=(recording?"<p class='note'><b>Gravando agora:</b> "+fmtDist(trackDistance(recTrack.pts))+"</p>"+
    "<button class='bigbtn' id='trstop'>Parar e salvar trilha</button>"
-  :"<button class='bigbtn' id='trstart'>Gravar trilha pelo GPS</button>")+
+  :"<button class='bigbtn' id='trstart'>Gravar trilha pelo GPS</button>"+
+   "<button class='bigbtn sec' id='trmanual'>Desenhar trilha no mapa</button>")+
   "<p class='note'>A trilha fica guardada <b>no aparelho</b>, mesmo sem sinal.</p>"+
   "<h3 style='margin:16px 0 4px'>Trilhas salvas ("+tracks.length+")</h3>"+
   (tracks.length?tracks.map(function(tr,i){
     return "<div class='listitem'><span class='grow'><b>"+esc(tr.name)+"</b>"+
-     "<div class='sub'>"+fmtDist(tr.dist||trackDistance(tr.pts))+" · "+tr.pts.length+" pontos</div></span>"+
+     "<div class='sub'>"+fmtDist(tr.dist||trackDistance(tr.pts))+" · "+tr.pts.length+" pontos · "+
+     (tr.manual?"desenhada no mapa":"gravada pelo GPS")+"</div>"+
+     exportItemRow("track",i)+"</span>"+
      "<button class='iconbtn' data-trgo='"+i+"' aria-label='Ver no mapa'>◎</button>"+
      "<button class='iconbtn red' data-trdel='"+i+"' aria-label='Apagar trilha'>✕</button></div>";
    }).join(""):"<p class='note'>Nenhuma trilha ainda.</p>")+
   exportButtonsHtml();
  openSheet("Trilhas",html,"trilha");
  if($("trstart"))$("trstart").onclick=startTrack;
+ if($("trmanual"))$("trmanual").onclick=function(){startDraw("track")};
+ bindExportItems();
  if($("trstop"))$("trstop").onclick=function(){stopTrack();panelTrilha()};
  document.querySelectorAll("[data-trgo]").forEach(function(b){
   b.onclick=function(){var tr=tracks[+b.dataset.trgo];closeSheet();
@@ -2407,7 +2433,7 @@ function registerSW(){
  navigator.serviceWorker.register("sw.js").then(function(){
   swState="ativo — o app abre sem internet";
  }).catch(function(){
-  navigator.serviceWorker.register("data:application/javascript;base64,LyogTWFwYXMgZGFzIEZhemVuZGFzIFNhZmFyaSDigJQgc2VydmljZSB3b3JrZXIKICAgQWJyZSBvIGFwcCBlIG9zIHJlY29ydGVzIGRlIHNhdMOpbGl0ZSBkaXJldG8gZG8gY2FjaGUgZG8gYXBhcmVsaG8KICAgKGNhY2hlLWZpcnN0KSwgc2VtIGVzcGVyYXIgYSByZWRlOiBlbSBtb2RvIGF2acOjbyBvIG1hcGEgYXBhcmVjZSBuYQogICBob3JhLiBDb20gaW50ZXJuZXQsIG8gYXBwIHNlIGF0dWFsaXphIGVtIHNlZ3VuZG8gcGxhbm8uICovCnZhciBBUFBfQ0FDSEUgPSAnbWZzLWFwcC12Myc7CnZhciBUSUxFX0NBQ0hFID0gJ21mLXRpbGVzLXYxJzsKc2VsZi5hZGRFdmVudExpc3RlbmVyKCdpbnN0YWxsJywgZnVuY3Rpb24gKGUpIHsKICBlLndhaXRVbnRpbChjYWNoZXMub3BlbihBUFBfQ0FDSEUpLnRoZW4oZnVuY3Rpb24gKGMpIHsKICAgIHJldHVybiBjLmFkZEFsbChbJy4vJywgJ2Fzc2V0cy9pY29uLnBuZyddKS5jYXRjaChmdW5jdGlvbiAoKSB7fSk7CiAgfSkudGhlbihmdW5jdGlvbiAoKSB7IHJldHVybiBzZWxmLnNraXBXYWl0aW5nKCk7IH0pKTsKfSk7CnNlbGYuYWRkRXZlbnRMaXN0ZW5lcignYWN0aXZhdGUnLCBmdW5jdGlvbiAoZSkgewogIGUud2FpdFVudGlsKGNhY2hlcy5rZXlzKCkudGhlbihmdW5jdGlvbiAoa2V5cykgewogICAgcmV0dXJuIFByb21pc2UuYWxsKGtleXMubWFwKGZ1bmN0aW9uIChrKSB7CiAgICAgIC8qIGxpbXBhIHPDsyB2ZXJzw7VlcyBhbnRpZ2FzIGRvIGFwcDsgbyBwYWNvdGUgZGUgc2F0w6lsaXRlIGZpY2EgKi8KICAgICAgaWYgKGsuaW5kZXhPZignbWZzLWFwcC0nKSA9PT0gMCAmJiBrICE9PSBBUFBfQ0FDSEUpIHJldHVybiBjYWNoZXMuZGVsZXRlKGspOwogICAgICByZXR1cm4gbnVsbDsKICAgIH0pKTsKICB9KS50aGVuKGZ1bmN0aW9uICgpIHsgcmV0dXJuIHNlbGYuY2xpZW50cy5jbGFpbSgpOyB9KSk7Cn0pOwpzZWxmLmFkZEV2ZW50TGlzdGVuZXIoJ2ZldGNoJywgZnVuY3Rpb24gKGUpIHsKICBpZiAoZS5yZXF1ZXN0Lm1ldGhvZCAhPT0gJ0dFVCcpIHJldHVybjsKICB2YXIgdXJsID0gZS5yZXF1ZXN0LnVybDsKICBpZiAodXJsLmluZGV4T2YoJ1dvcmxkX0ltYWdlcnknKSA+PSAwKSB7CiAgICAvKiBSZWNvcnRlIGRlIHNhdMOpbGl0ZSB0ZW0gcHJpb3JpZGFkZSBuYSBhYmVydHVyYTogc2UgYSBjb25zdWx0YSBhbwogICAgICAgcGFjb3RlIG9mZmxpbmUgZGVtb3JhciAoY2FjaGUgZ3JhbmRlIG5vIGlQaG9uZSksIGEgcmVkZSBlbnRyYSBlbQogICAgICAgcGFyYWxlbG8gZW0gdmV6IGRlIG8gZnVuZG8gZmljYXIgZXNjdXJvIGVzcGVyYW5kby4gU2VtIHNpbmFsLCBhCiAgICAgICByZWRlIGZhbGhhIGUgdmFsZSBvIHJlY29ydGUgZ3VhcmRhZG87IDQwNCBsaW1wbyBzw7Mgc2UgbsOjbyBob3V2ZXIKICAgICAgIG5lbSByZWRlIG5lbSBjYWNoZSwgcGFyYSBhIHDDoWdpbmEgY2FpciBwYXJhIG8gcmVjb3J0ZSBwYWkuICovCiAgICB2YXIgY2FjaGVQID0gY2FjaGVzLm9wZW4oVElMRV9DQUNIRSkuY2F0Y2goZnVuY3Rpb24gKCkgeyByZXR1cm4gbnVsbDsgfSk7CiAgICB2YXIgbWF0Y2hQID0gY2FjaGVQLnRoZW4oZnVuY3Rpb24gKGMpIHsKICAgICAgcmV0dXJuIGMgPyBjLm1hdGNoKGUucmVxdWVzdCkgOiBudWxsOwogICAgfSkuY2F0Y2goZnVuY3Rpb24gKCkgeyByZXR1cm4gbnVsbDsgfSk7CiAgICB2YXIgbmV0UCA9IG51bGw7CiAgICBmdW5jdGlvbiBuZXQoKSB7CiAgICAgIGlmICghbmV0UCkgbmV0UCA9IGZldGNoKGUucmVxdWVzdCkudGhlbihmdW5jdGlvbiAocikgewogICAgICAgIGlmIChyLm9rKSB7CiAgICAgICAgICAvKiBuw6NvIGd1YXJkYSBvIHJlY29ydGUgY2luemEgInNlbSBpbWFnZW0iIGRhIEVzcmkgKDIuNTIxIGJ5dGVzKToKICAgICAgICAgICAgIGEgcMOhZ2luYSB1c2EgbyByZWNvcnRlIGRvIHpvb20gbWVub3Igbm8gbHVnYXIgZGVsZSAqLwogICAgICAgICAgdmFyIGxlbiA9IHIuaGVhZGVycy5nZXQoJ2NvbnRlbnQtbGVuZ3RoJyk7CiAgICAgICAgICBpZiAoIWxlbiB8fCArbGVuICE9PSAyNTIxKSB7CiAgICAgICAgICAgIHZhciBjbG9uZSA9IHIuY2xvbmUoKTsKICAgICAgICAgICAgZS53YWl0VW50aWwoY2FjaGVQLnRoZW4oZnVuY3Rpb24gKGMpIHsKICAgICAgICAgICAgICBpZiAoYykgcmV0dXJuIGMucHV0KGUucmVxdWVzdCwgY2xvbmUpOwogICAgICAgICAgICB9KS5jYXRjaChmdW5jdGlvbiAoKSB7fSkpOwogICAgICAgICAgfQogICAgICAgIH0KICAgICAgICByZXR1cm4gcjsKICAgICAgfSkuY2F0Y2goZnVuY3Rpb24gKCkgewogICAgICAgIHJldHVybiBtYXRjaFAudGhlbihmdW5jdGlvbiAoaGl0KSB7CiAgICAgICAgICByZXR1cm4gaGl0IHx8IG5ldyBSZXNwb25zZSgnJywgeyBzdGF0dXM6IDQwNCB9KTsKICAgICAgICB9KTsKICAgICAgfSk7CiAgICAgIHJldHVybiBuZXRQOwogICAgfQogICAgZS5yZXNwb25kV2l0aChQcm9taXNlLnJhY2UoWwogICAgICBtYXRjaFAudGhlbihmdW5jdGlvbiAoaGl0KSB7IHJldHVybiBoaXQgfHwgbmV0KCk7IH0pLAogICAgICBuZXcgUHJvbWlzZShmdW5jdGlvbiAocmVzb2x2ZSkgewogICAgICAgIHNldFRpbWVvdXQoZnVuY3Rpb24gKCkgeyByZXNvbHZlKG5ldCgpKTsgfSwgMzUwKTsKICAgICAgfSkKICAgIF0pKTsKICAgIHJldHVybjsKICB9CiAgLyogYXBwOiBjYWNoZSBwcmltZWlybyAoYWJyZSBuYSBob3JhKSwgcmVkZSBhdHVhbGl6YSBlbSBzZWd1bmRvIHBsYW5vICovCiAgZS5yZXNwb25kV2l0aChjYWNoZXMubWF0Y2goZS5yZXF1ZXN0KS50aGVuKGZ1bmN0aW9uIChoaXQpIHsKICAgIHZhciBuZXR3b3JrID0gZmV0Y2goZS5yZXF1ZXN0KS50aGVuKGZ1bmN0aW9uIChyKSB7CiAgICAgIGlmIChyICYmIHIub2spIHsKICAgICAgICB2YXIgY2xvbmUgPSByLmNsb25lKCk7CiAgICAgICAgY2FjaGVzLm9wZW4oQVBQX0NBQ0hFKS50aGVuKGZ1bmN0aW9uIChjKSB7IGMucHV0KGUucmVxdWVzdCwgY2xvbmUpOyB9KTsKICAgICAgfQogICAgICByZXR1cm4gcjsKICAgIH0pLmNhdGNoKGZ1bmN0aW9uICgpIHsKICAgICAgcmV0dXJuIGhpdCB8fCBjYWNoZXMubWF0Y2goJy4vJyk7CiAgICB9KTsKICAgIHJldHVybiBoaXQgfHwgbmV0d29yazsKICB9KSk7Cn0pOwo=",{scope:"./"}).then(function(){
+  navigator.serviceWorker.register("data:application/javascript;base64,LyogTWFwYXMgZGFzIEZhemVuZGFzIFNhZmFyaSDigJQgc2VydmljZSB3b3JrZXIKICAgQWJyZSBvIGFwcCBlIG9zIHJlY29ydGVzIGRlIHNhdMOpbGl0ZSBkaXJldG8gZG8gY2FjaGUgZG8gYXBhcmVsaG8KICAgKGNhY2hlLWZpcnN0KSwgc2VtIGVzcGVyYXIgYSByZWRlOiBlbSBtb2RvIGF2acOjbyBvIG1hcGEgYXBhcmVjZSBuYQogICBob3JhLiBDb20gaW50ZXJuZXQsIG8gYXBwIHNlIGF0dWFsaXphIGVtIHNlZ3VuZG8gcGxhbm8uICovCnZhciBBUFBfQ0FDSEUgPSAnbWZzLWFwcC12NCc7CnZhciBUSUxFX0NBQ0hFID0gJ21mLXRpbGVzLXYxJzsKc2VsZi5hZGRFdmVudExpc3RlbmVyKCdpbnN0YWxsJywgZnVuY3Rpb24gKGUpIHsKICBlLndhaXRVbnRpbChjYWNoZXMub3BlbihBUFBfQ0FDSEUpLnRoZW4oZnVuY3Rpb24gKGMpIHsKICAgIHJldHVybiBjLmFkZEFsbChbJy4vJywgJ2Fzc2V0cy9pY29uLnBuZyddKS5jYXRjaChmdW5jdGlvbiAoKSB7fSk7CiAgfSkudGhlbihmdW5jdGlvbiAoKSB7IHJldHVybiBzZWxmLnNraXBXYWl0aW5nKCk7IH0pKTsKfSk7CnNlbGYuYWRkRXZlbnRMaXN0ZW5lcignYWN0aXZhdGUnLCBmdW5jdGlvbiAoZSkgewogIGUud2FpdFVudGlsKGNhY2hlcy5rZXlzKCkudGhlbihmdW5jdGlvbiAoa2V5cykgewogICAgcmV0dXJuIFByb21pc2UuYWxsKGtleXMubWFwKGZ1bmN0aW9uIChrKSB7CiAgICAgIC8qIGxpbXBhIHPDsyB2ZXJzw7VlcyBhbnRpZ2FzIGRvIGFwcDsgbyBwYWNvdGUgZGUgc2F0w6lsaXRlIGZpY2EgKi8KICAgICAgaWYgKGsuaW5kZXhPZignbWZzLWFwcC0nKSA9PT0gMCAmJiBrICE9PSBBUFBfQ0FDSEUpIHJldHVybiBjYWNoZXMuZGVsZXRlKGspOwogICAgICByZXR1cm4gbnVsbDsKICAgIH0pKTsKICB9KS50aGVuKGZ1bmN0aW9uICgpIHsgcmV0dXJuIHNlbGYuY2xpZW50cy5jbGFpbSgpOyB9KSk7Cn0pOwpzZWxmLmFkZEV2ZW50TGlzdGVuZXIoJ2ZldGNoJywgZnVuY3Rpb24gKGUpIHsKICBpZiAoZS5yZXF1ZXN0Lm1ldGhvZCAhPT0gJ0dFVCcpIHJldHVybjsKICB2YXIgdXJsID0gZS5yZXF1ZXN0LnVybDsKICBpZiAodXJsLmluZGV4T2YoJ1dvcmxkX0ltYWdlcnknKSA+PSAwKSB7CiAgICAvKiBSZWNvcnRlIGRlIHNhdMOpbGl0ZSB0ZW0gcHJpb3JpZGFkZSBuYSBhYmVydHVyYTogc2UgYSBjb25zdWx0YSBhbwogICAgICAgcGFjb3RlIG9mZmxpbmUgZGVtb3JhciAoY2FjaGUgZ3JhbmRlIG5vIGlQaG9uZSksIGEgcmVkZSBlbnRyYSBlbQogICAgICAgcGFyYWxlbG8gZW0gdmV6IGRlIG8gZnVuZG8gZmljYXIgZXNjdXJvIGVzcGVyYW5kby4gU2VtIHNpbmFsLCBhCiAgICAgICByZWRlIGZhbGhhIGUgdmFsZSBvIHJlY29ydGUgZ3VhcmRhZG87IDQwNCBsaW1wbyBzw7Mgc2UgbsOjbyBob3V2ZXIKICAgICAgIG5lbSByZWRlIG5lbSBjYWNoZSwgcGFyYSBhIHDDoWdpbmEgY2FpciBwYXJhIG8gcmVjb3J0ZSBwYWkuICovCiAgICB2YXIgY2FjaGVQID0gY2FjaGVzLm9wZW4oVElMRV9DQUNIRSkuY2F0Y2goZnVuY3Rpb24gKCkgeyByZXR1cm4gbnVsbDsgfSk7CiAgICB2YXIgbWF0Y2hQID0gY2FjaGVQLnRoZW4oZnVuY3Rpb24gKGMpIHsKICAgICAgcmV0dXJuIGMgPyBjLm1hdGNoKGUucmVxdWVzdCkgOiBudWxsOwogICAgfSkuY2F0Y2goZnVuY3Rpb24gKCkgeyByZXR1cm4gbnVsbDsgfSk7CiAgICB2YXIgbmV0UCA9IG51bGw7CiAgICBmdW5jdGlvbiBuZXQoKSB7CiAgICAgIGlmICghbmV0UCkgbmV0UCA9IGZldGNoKGUucmVxdWVzdCkudGhlbihmdW5jdGlvbiAocikgewogICAgICAgIGlmIChyLm9rKSB7CiAgICAgICAgICAvKiBuw6NvIGd1YXJkYSBvIHJlY29ydGUgY2luemEgInNlbSBpbWFnZW0iIGRhIEVzcmkgKDIuNTIxIGJ5dGVzKToKICAgICAgICAgICAgIGEgcMOhZ2luYSB1c2EgbyByZWNvcnRlIGRvIHpvb20gbWVub3Igbm8gbHVnYXIgZGVsZSAqLwogICAgICAgICAgdmFyIGxlbiA9IHIuaGVhZGVycy5nZXQoJ2NvbnRlbnQtbGVuZ3RoJyk7CiAgICAgICAgICBpZiAoIWxlbiB8fCArbGVuICE9PSAyNTIxKSB7CiAgICAgICAgICAgIHZhciBjbG9uZSA9IHIuY2xvbmUoKTsKICAgICAgICAgICAgZS53YWl0VW50aWwoY2FjaGVQLnRoZW4oZnVuY3Rpb24gKGMpIHsKICAgICAgICAgICAgICBpZiAoYykgcmV0dXJuIGMucHV0KGUucmVxdWVzdCwgY2xvbmUpOwogICAgICAgICAgICB9KS5jYXRjaChmdW5jdGlvbiAoKSB7fSkpOwogICAgICAgICAgfQogICAgICAgIH0KICAgICAgICByZXR1cm4gcjsKICAgICAgfSkuY2F0Y2goZnVuY3Rpb24gKCkgewogICAgICAgIHJldHVybiBtYXRjaFAudGhlbihmdW5jdGlvbiAoaGl0KSB7CiAgICAgICAgICByZXR1cm4gaGl0IHx8IG5ldyBSZXNwb25zZSgnJywgeyBzdGF0dXM6IDQwNCB9KTsKICAgICAgICB9KTsKICAgICAgfSk7CiAgICAgIHJldHVybiBuZXRQOwogICAgfQogICAgZS5yZXNwb25kV2l0aChQcm9taXNlLnJhY2UoWwogICAgICBtYXRjaFAudGhlbihmdW5jdGlvbiAoaGl0KSB7IHJldHVybiBoaXQgfHwgbmV0KCk7IH0pLAogICAgICBuZXcgUHJvbWlzZShmdW5jdGlvbiAocmVzb2x2ZSkgewogICAgICAgIHNldFRpbWVvdXQoZnVuY3Rpb24gKCkgeyByZXNvbHZlKG5ldCgpKTsgfSwgMzUwKTsKICAgICAgfSkKICAgIF0pKTsKICAgIHJldHVybjsKICB9CiAgLyogYXBwOiBjYWNoZSBwcmltZWlybyAoYWJyZSBuYSBob3JhKSwgcmVkZSBhdHVhbGl6YSBlbSBzZWd1bmRvIHBsYW5vICovCiAgZS5yZXNwb25kV2l0aChjYWNoZXMubWF0Y2goZS5yZXF1ZXN0KS50aGVuKGZ1bmN0aW9uIChoaXQpIHsKICAgIHZhciBuZXR3b3JrID0gZmV0Y2goZS5yZXF1ZXN0KS50aGVuKGZ1bmN0aW9uIChyKSB7CiAgICAgIGlmIChyICYmIHIub2spIHsKICAgICAgICB2YXIgY2xvbmUgPSByLmNsb25lKCk7CiAgICAgICAgY2FjaGVzLm9wZW4oQVBQX0NBQ0hFKS50aGVuKGZ1bmN0aW9uIChjKSB7IGMucHV0KGUucmVxdWVzdCwgY2xvbmUpOyB9KTsKICAgICAgfQogICAgICByZXR1cm4gcjsKICAgIH0pLmNhdGNoKGZ1bmN0aW9uICgpIHsKICAgICAgcmV0dXJuIGhpdCB8fCBjYWNoZXMubWF0Y2goJy4vJyk7CiAgICB9KTsKICAgIHJldHVybiBoaXQgfHwgbmV0d29yazsKICB9KSk7Cn0pOwo=",{scope:"./"}).then(function(){
    swState="ativo — o app abre sem internet";
   }).catch(function(){
    swState="guardado no aparelho (tiles e dados); instale pela tela inicial para abrir sem sinal";
@@ -3570,6 +3596,1772 @@ function buildGeoPDF(jpeg,W,H,titleH,geo,f){
  return out;
 }
 
+/* ===== importar shape/KMZ/KML, desenhar trilha e polígono, baixar =====
+   Tudo no aparelho, sem servidor e sem biblioteca externa: ZIP, KML,
+   shapefile (.shp/.shx/.dbf/.prj) e GeoJSON são lidos e gerados aqui.
+   Camadas importadas e polígonos salvos ficam no IndexedDB do aparelho;
+   a trilha manual entra na mesma lista das trilhas de GPS. */
+
+/* ---------- ZIP: ler (store + deflate) e gerar (store) ---------- */
+var CRC_TABLE=null;
+function crc32(bytes){
+ if(!CRC_TABLE){CRC_TABLE=[];for(var n=0;n<256;n++){var c=n;
+  for(var k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);CRC_TABLE[n]=c>>>0}}
+ var crc=0xFFFFFFFF;
+ for(var i=0;i<bytes.length;i++)crc=CRC_TABLE[(crc^bytes[i])&255]^(crc>>>8);
+ return (crc^0xFFFFFFFF)>>>0;
+}
+/* inflate (deflate cru, RFC 1951) — não depende de DecompressionStream */
+function inflateRaw(data){
+ var pos=0,bitBuf=0,bitCnt=0,out=[];
+ function bits(n){
+  while(bitCnt<n){if(pos>=data.length)throw new Error("arquivo ZIP cortado");
+   bitBuf|=data[pos++]<<bitCnt;bitCnt+=8}
+  var v=bitBuf&((1<<n)-1);bitBuf>>=n;bitCnt-=n;return v;
+ }
+ function huffman(lengths){
+  var max=0,i;for(i=0;i<lengths.length;i++)if(lengths[i]>max)max=lengths[i];
+  var blCount=[];for(i=0;i<=max;i++)blCount[i]=0;
+  for(i=0;i<lengths.length;i++)if(lengths[i])blCount[lengths[i]]++;
+  var nextCode=[],code=0;
+  for(i=1;i<=max;i++){code=(code+blCount[i-1])<<1;nextCode[i]=code}
+  var table={};
+  for(i=0;i<lengths.length;i++)if(lengths[i]){
+   table[lengths[i]+":"+nextCode[lengths[i]]++]=i}
+  return {max:max,table:table};
+ }
+ function decode(h){
+  var code=0;
+  for(var len=1;len<=h.max;len++){code=(code<<1)|bits(1);
+   var sym=h.table[len+":"+code];
+   if(sym!==undefined)return sym}
+  throw new Error("arquivo ZIP com defeito");
+ }
+ var LEN_BASE=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,
+  99,115,131,163,195,227,258];
+ var LEN_EXTRA=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+ var DIST_BASE=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,
+  769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+ var DIST_EXTRA=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,
+  12,12,13,13];
+ var finalBlock=0;
+ while(!finalBlock){
+  finalBlock=bits(1);
+  var type=bits(2);
+  if(type===0){
+   bitBuf=0;bitCnt=0;
+   var len=data[pos]|(data[pos+1]<<8);pos+=4;
+   for(var i=0;i<len;i++)out.push(data[pos++]);
+  }else{
+   var litLengths=[],distLengths=[],j;
+   if(type===1){
+    for(j=0;j<288;j++)litLengths.push(j<144?8:(j<256?9:(j<280?7:8)));
+    for(j=0;j<32;j++)distLengths.push(5);
+   }else if(type===2){
+    var hlit=bits(5)+257,hdist=bits(5)+1,hclen=bits(4)+4;
+    var order=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+    var codeLengths=[];for(j=0;j<19;j++)codeLengths.push(0);
+    for(j=0;j<hclen;j++)codeLengths[order[j]]=bits(3);
+    var codeHuff=huffman(codeLengths),all=[];
+    while(all.length<hlit+hdist){
+     var sym=decode(codeHuff);
+     if(sym<16)all.push(sym);
+     else if(sym===16){var rep=3+bits(2),prev=all[all.length-1];
+      for(j=0;j<rep;j++)all.push(prev)}
+     else if(sym===17){rep=3+bits(3);for(j=0;j<rep;j++)all.push(0)}
+     else{rep=11+bits(7);for(j=0;j<rep;j++)all.push(0)}
+    }
+    litLengths=all.slice(0,hlit);distLengths=all.slice(hlit);
+   }else throw new Error("arquivo ZIP com defeito");
+   var litHuff=huffman(litLengths),distHuff=huffman(distLengths);
+   for(;;){
+    var s=decode(litHuff);
+    if(s<256)out.push(s);
+    else if(s===256)break;
+    else{
+     var li=s-257,length=LEN_BASE[li]+bits(LEN_EXTRA[li]);
+     var ds=decode(distHuff),dist=DIST_BASE[ds]+bits(DIST_EXTRA[ds]);
+     var start=out.length-dist;
+     if(start<0)throw new Error("arquivo ZIP com defeito");
+     for(var q=0;q<length;q++)out.push(out[start+q]);
+    }
+   }
+  }
+ }
+ return new Uint8Array(out);
+}
+function unzipEntries(buf){
+ var bytes=new Uint8Array(buf),dv=new DataView(buf);
+ var eocd=-1;
+ for(var i=bytes.length-22;i>=Math.max(0,bytes.length-66000);i--){
+  if(dv.getUint32(i,true)===0x06054b50){eocd=i;break}}
+ if(eocd<0)throw new Error("esse arquivo não é um ZIP válido (KMZ e shape vêm dentro de ZIP)");
+ var count=dv.getUint16(eocd+10,true),cdOff=dv.getUint32(eocd+16,true);
+ if(count===0xFFFF||cdOff===0xFFFFFFFF)
+  throw new Error("ZIP grande demais (ZIP64) — divida o arquivo ou exporte menor no QGIS");
+ var entries=[],p=cdOff;
+ for(var n=0;n<count;n++){
+  if(dv.getUint32(p,true)!==0x02014b50)break;
+  var flags=dv.getUint16(p+8,true),method=dv.getUint16(p+10,true);
+  var compSize=dv.getUint32(p+20,true);
+  var nameLen=dv.getUint16(p+28,true),extraLen=dv.getUint16(p+30,true),
+      commentLen=dv.getUint16(p+32,true);
+  var localOff=dv.getUint32(p+42,true);
+  var nameBytes=bytes.slice(p+46,p+46+nameLen);
+  var name;
+  try{name=new TextDecoder("utf-8",{fatal:true}).decode(nameBytes)}
+  catch(e){name=new TextDecoder("windows-1252").decode(nameBytes)}
+  p+=46+nameLen+extraLen+commentLen;
+  if(/\/$/.test(name))continue;
+  if(flags&1)throw new Error("ZIP com senha não abre aqui — gere o arquivo sem senha");
+  if(compSize===0xFFFFFFFF)
+   throw new Error("ZIP grande demais (ZIP64) — exporte menor no QGIS");
+  var lNameLen=dv.getUint16(localOff+26,true),
+      lExtraLen=dv.getUint16(localOff+28,true);
+  var dataStart=localOff+30+lNameLen+lExtraLen;
+  var comp=bytes.slice(dataStart,dataStart+compSize),data;
+  if(method===0)data=comp;
+  else if(method===8)data=inflateRaw(comp);
+  else throw new Error("ZIP com compressão não suportada (método "+method+")");
+  entries.push({name:name,data:data});
+ }
+ if(!entries.length)throw new Error("o ZIP veio vazio");
+ return entries;
+}
+function zipStore(files){
+ var enc=new TextEncoder(),chunks=[],central=[],offset=0;
+ var now=new Date();
+ var dosTime=((now.getHours()&31)<<11)|((now.getMinutes()&63)<<5)|
+  (Math.floor(now.getSeconds()/2)&31);
+ var dosDate=(((now.getFullYear()-1980)&127)<<9)|(((now.getMonth()+1)&15)<<5)|
+  (now.getDate()&31);
+ files.forEach(function(f){
+  var nameBytes=enc.encode(f.name),data=f.data,crc=crc32(data);
+  var head=new DataView(new ArrayBuffer(30));
+  head.setUint32(0,0x04034b50,true);head.setUint16(4,20,true);
+  head.setUint16(6,0x0800,true);head.setUint16(8,0,true);
+  head.setUint16(10,dosTime,true);head.setUint16(12,dosDate,true);
+  head.setUint32(14,crc,true);head.setUint32(18,data.length,true);
+  head.setUint32(22,data.length,true);head.setUint16(26,nameBytes.length,true);
+  chunks.push(new Uint8Array(head.buffer),nameBytes,data);
+  var cen=new DataView(new ArrayBuffer(46));
+  cen.setUint32(0,0x02014b50,true);cen.setUint16(4,20,true);
+  cen.setUint16(6,20,true);cen.setUint16(8,0x0800,true);
+  cen.setUint16(12,dosTime,true);cen.setUint16(14,dosDate,true);
+  cen.setUint32(16,crc,true);cen.setUint32(20,data.length,true);
+  cen.setUint32(24,data.length,true);cen.setUint16(28,nameBytes.length,true);
+  cen.setUint32(42,offset,true);
+  central.push(new Uint8Array(cen.buffer),nameBytes);
+  offset+=30+nameBytes.length+data.length;
+ });
+ var cdSize=0;central.forEach(function(c){cdSize+=c.length});
+ var end=new DataView(new ArrayBuffer(22));
+ end.setUint32(0,0x06054b50,true);
+ end.setUint16(8,files.length,true);end.setUint16(10,files.length,true);
+ end.setUint32(12,cdSize,true);end.setUint32(16,offset,true);
+ var all=chunks.concat(central,[new Uint8Array(end.buffer)]);
+ var total=0;all.forEach(function(c){total+=c.length});
+ var out=new Uint8Array(total),o=0;
+ all.forEach(function(c){out.set(c,o);o+=c.length});
+ return out;
+}
+
+/* ---------- geometria: área, perímetro, limites ---------- */
+function ringSignedArea(ring){
+ var s=0;
+ for(var i=0;i<ring.length-1;i++)
+  s+=ring[i][0]*ring[i+1][1]-ring[i+1][0]*ring[i][1];
+ return s/2;
+}
+function closeRing(ring){
+ if(ring.length&&
+    (ring[0][0]!==ring[ring.length-1][0]||ring[0][1]!==ring[ring.length-1][1]))
+  ring=ring.concat([[ring[0][0],ring[0][1]]]);
+ return ring;
+}
+function ringAreaHa(ring){
+ var pts=ring.map(function(c){return[c[1],c[0]]});
+ return measureAreaHa(pts);
+}
+function lineLengthM(coords){
+ var d=0;
+ for(var i=1;i<coords.length;i++)
+  d+=haversine([coords[i-1][1],coords[i-1][0]],[coords[i][1],coords[i][0]]);
+ return d;
+}
+function geomMetrics(geom){
+ var area=0,perim=0;
+ function poly(rings){
+  rings.forEach(function(r,idx){
+   var a=ringAreaHa(closeRing(r));
+   area+=idx===0?a:-a;perim+=lineLengthM(closeRing(r))});
+ }
+ if(!geom)return{areaHa:0,perimM:0};
+ if(geom.type==="Polygon")poly(geom.coordinates);
+ else if(geom.type==="MultiPolygon")geom.coordinates.forEach(poly);
+ else if(geom.type==="LineString")perim=lineLengthM(geom.coordinates);
+ else if(geom.type==="MultiLineString")
+  geom.coordinates.forEach(function(l){perim+=lineLengthM(l)});
+ return{areaHa:Math.abs(area),perimM:perim};
+}
+function geomKind(geom){
+ if(!geom)return"outro";
+ if(/Polygon/.test(geom.type))return"poligono";
+ if(/LineString/.test(geom.type))return"linha";
+ if(/Point/.test(geom.type))return"ponto";
+ return"outro";
+}
+function eachCoord(geom,fn){
+ if(!geom)return;
+ var c=geom.coordinates;
+ if(geom.type==="Point")fn(c);
+ else if(geom.type==="MultiPoint"||geom.type==="LineString")
+  c.forEach(fn);
+ else if(geom.type==="MultiLineString"||geom.type==="Polygon")
+  c.forEach(function(part){part.forEach(fn)});
+ else if(geom.type==="MultiPolygon")
+  c.forEach(function(poly){poly.forEach(function(r){r.forEach(fn)})});
+}
+function featuresBounds(features){
+ var w=180,s=90,e=-180,n=-90,found=false;
+ features.forEach(function(f){eachCoord(f.geom,function(c){
+  if(!isFinite(c[0])||!isFinite(c[1]))return;
+  found=true;
+  if(c[0]<w)w=c[0];if(c[0]>e)e=c[0];
+  if(c[1]<s)s=c[1];if(c[1]>n)n=c[1]})});
+ return found?{w:w,s:s,e:e,n:n}:null;
+}
+function normalizeGeom(geom,warnings){
+ if(!geom||!geom.type)return null;
+ if(geom.type==="GeometryCollection"){
+  var parts=(geom.geometries||[]).map(function(g){
+   return normalizeGeom(g,warnings)}).filter(Boolean);
+  return parts.length?parts[0]:null;
+ }
+ var swapped=false;
+ function fix(c){
+  var x=+c[0],y=+c[1];
+  if(!isFinite(x)||!isFinite(y))return null;
+  if(Math.abs(y)>90&&Math.abs(x)<=90){swapped=true;var t=x;x=y;y=t}
+  if(Math.abs(x)>180||Math.abs(y)>90)return null;
+  return[Math.round(x*1e7)/1e7,Math.round(y*1e7)/1e7];
+ }
+ function fixLine(line){
+  return (line||[]).map(fix).filter(Boolean);
+ }
+ var out=null;
+ if(geom.type==="Point"){var p=fix(geom.coordinates||[]);
+  out=p?{type:"Point",coordinates:p}:null}
+ else if(geom.type==="MultiPoint"){
+  var pts=fixLine(geom.coordinates);
+  out=pts.length?{type:"MultiPoint",coordinates:pts}:null}
+ else if(geom.type==="LineString"){
+  var line=fixLine(geom.coordinates);
+  out=line.length>1?{type:"LineString",coordinates:line}:null}
+ else if(geom.type==="MultiLineString"){
+  var lines=(geom.coordinates||[]).map(fixLine)
+   .filter(function(l){return l.length>1});
+  out=lines.length?{type:"MultiLineString",coordinates:lines}:null}
+ else if(geom.type==="Polygon"){
+  var rings=(geom.coordinates||[]).map(function(r){
+   return closeRing(fixLine(r))}).filter(function(r){return r.length>3});
+  out=rings.length?{type:"Polygon",coordinates:rings}:null}
+ else if(geom.type==="MultiPolygon"){
+  var polys=(geom.coordinates||[]).map(function(poly){
+   return poly.map(function(r){return closeRing(fixLine(r))})
+    .filter(function(r){return r.length>3})})
+   .filter(function(poly){return poly.length});
+  out=polys.length?{type:"MultiPolygon",coordinates:polys}:null}
+ if(swapped&&warnings)
+  warnings.push("latitude e longitude pareciam trocadas e foram corrigidas");
+ return out;
+}
+function featureNameFromProps(props,fallback){
+ if(!props)return fallback;
+ var keys=["name","nome","NOME","Name","title","titulo","id","ID","codigo",
+  "CODIGO","cod","COD"];
+ for(var i=0;i<keys.length;i++){
+  var v=props[keys[i]];
+  if(v!==undefined&&v!==null&&String(v).trim()!=="")return String(v)}
+ return fallback;
+}
+
+/* ---------- KML: ler e gerar ---------- */
+function xmlUnescape(s){
+ return String(s||"")
+  .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1")
+  .replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"')
+  .replace(/&apos;/g,"'").replace(/&#(\d+);/g,function(m,n){
+   return String.fromCharCode(+n)})
+  .replace(/&amp;/g,"&").trim();
+}
+function kmlTagText(block,tag){
+ var m=block.match(new RegExp("<"+tag+"(?:\\s[^>]*)?>([\\s\\S]*?)</"+tag+">","i"));
+ return m?xmlUnescape(m[1].replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,"$1")
+   .replace(/<[^>]+>/g," ")):"";
+}
+function kmlCoords(text){
+ return String(text||"").trim().split(/\s+/).map(function(tok){
+  var p=tok.split(",");
+  return[parseFloat(p[0]),parseFloat(p[1])];
+ }).filter(function(c){return isFinite(c[0])&&isFinite(c[1])});
+}
+function kmlColorToHex(c){
+ c=String(c||"").trim().toLowerCase();
+ if(!/^[0-9a-f]{8}$/.test(c))return null;
+ return"#"+c.slice(6,8)+c.slice(4,6)+c.slice(2,4);
+}
+function parseKML(text){
+ var styles={};
+ var styleRe=/<Style\s[^>]*id="([^"]+)"[^>]*>([\s\S]*?)<\/Style>/gi,m;
+ while((m=styleRe.exec(text))){
+  var cm=m[2].match(/<(?:PolyStyle|LineStyle)>[\s\S]*?<color>([0-9a-fA-F]{8})<\/color>/i);
+  if(cm)styles[m[1]]=kmlColorToHex(cm[1]);
+ }
+ var features=[],warnings=[];
+ var blocks=text.split(/<Placemark(?:\s[^>]*)?>/i).slice(1);
+ blocks.forEach(function(raw,idx){
+  var block=raw.split(/<\/Placemark>/i)[0];
+  var name=kmlTagText(block,"name")||("Item "+(idx+1));
+  var desc=kmlTagText(block,"description");
+  var props={};
+  var dataRe=/<Data\s[^>]*name="([^"]+)"[^>]*>[\s\S]*?<value>([\s\S]*?)<\/value>/gi,d;
+  while((d=dataRe.exec(block)))props[d[1]]=xmlUnescape(d[2]);
+  var sdRe=/<SimpleData\s[^>]*name="([^"]+)"[^>]*>([\s\S]*?)<\/SimpleData>/gi;
+  while((d=sdRe.exec(block)))props[d[1]]=xmlUnescape(d[2]);
+  var color=null;
+  var urlM=block.match(/<styleUrl>\s*#?([^<\s]+)\s*<\/styleUrl>/i);
+  if(urlM&&styles[urlM[1]])color=styles[urlM[1]];
+  var inline=block.match(/<(?:PolyStyle|LineStyle)>[\s\S]*?<color>([0-9a-fA-F]{8})<\/color>/i);
+  if(inline)color=kmlColorToHex(inline[1])||color;
+  var geoms=[];
+  var polyRe=/<Polygon(?:\s[^>]*)?>([\s\S]*?)<\/Polygon>/gi,pm;
+  while((pm=polyRe.exec(block))){
+   var inner=pm[1],rings=[];
+   var outer=inner.match(/<outerBoundaryIs>[\s\S]*?<coordinates>([\s\S]*?)<\/coordinates>/i);
+   if(outer)rings.push(kmlCoords(outer[1]));
+   var holeRe=/<innerBoundaryIs>[\s\S]*?<coordinates>([\s\S]*?)<\/coordinates>/gi,hm;
+   while((hm=holeRe.exec(inner)))rings.push(kmlCoords(hm[1]));
+   if(!rings.length){
+    var any=inner.match(/<coordinates>([\s\S]*?)<\/coordinates>/i);
+    if(any)rings.push(kmlCoords(any[1]));
+   }
+   if(rings.length)geoms.push({type:"Polygon",coordinates:rings});
+  }
+  var lineRe=/<LineString(?:\s[^>]*)?>([\s\S]*?)<\/LineString>/gi,lm;
+  while((lm=lineRe.exec(block))){
+   var lc=lm[1].match(/<coordinates>([\s\S]*?)<\/coordinates>/i);
+   if(lc)geoms.push({type:"LineString",coordinates:kmlCoords(lc[1])});
+  }
+  var trackRe=/<gx:coord>([^<]+)<\/gx:coord>/gi,tm,trackPts=[];
+  while((tm=trackRe.exec(block))){
+   var tp=tm[1].trim().split(/\s+/);
+   trackPts.push([parseFloat(tp[0]),parseFloat(tp[1])]);
+  }
+  if(trackPts.length>1)geoms.push({type:"LineString",coordinates:trackPts});
+  var pointRe=/<Point(?:\s[^>]*)?>([\s\S]*?)<\/Point>/gi,ptm;
+  while((ptm=pointRe.exec(block))){
+   var pc=ptm[1].match(/<coordinates>([\s\S]*?)<\/coordinates>/i);
+   if(pc){var arr=kmlCoords(pc[1]);
+    if(arr.length)geoms.push({type:"Point",coordinates:arr[0]})}
+  }
+  geoms.forEach(function(g,gi){
+   var norm=normalizeGeom(g,warnings);
+   if(norm)features.push({
+    name:geoms.length>1?name+" ("+(gi+1)+")":name,
+    desc:desc,props:props,color:color,geom:norm});
+  });
+ });
+ if(!features.length)
+  throw new Error("o KML não tem polígonos, linhas nem pontos para mostrar");
+ return{features:features,warnings:warnings};
+}
+function hexToKmlColor(hex,alpha){
+ var m=String(hex||"#2fbf71").match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+ if(!m)return(alpha||"ff")+"71bf2f";
+ return(alpha||"ff")+m[3]+m[2]+m[1];
+}
+function kmlCoordStr(coords){
+ return coords.map(function(c){
+  return c[0].toFixed(7)+","+c[1].toFixed(7)+",0"}).join(" ");
+}
+function orientRing(ring,ccw){
+ ring=closeRing(ring.slice());
+ var signed=ringSignedArea(ring);
+ if((ccw&&signed<0)||(!ccw&&signed>0))ring.reverse();
+ return ring;
+}
+function geomToKML(geom){
+ if(geom.type==="Point")
+  return"<Point><coordinates>"+kmlCoordStr([geom.coordinates])+
+   "</coordinates></Point>";
+ if(geom.type==="MultiPoint")
+  return"<MultiGeometry>"+geom.coordinates.map(function(c){
+   return"<Point><coordinates>"+kmlCoordStr([c])+
+    "</coordinates></Point>"}).join("")+"</MultiGeometry>";
+ if(geom.type==="LineString")
+  return"<LineString><tessellate>1</tessellate><coordinates>"+
+   kmlCoordStr(geom.coordinates)+"</coordinates></LineString>";
+ if(geom.type==="MultiLineString")
+  return"<MultiGeometry>"+geom.coordinates.map(function(l){
+   return"<LineString><tessellate>1</tessellate><coordinates>"+
+    kmlCoordStr(l)+"</coordinates></LineString>"}).join("")+
+   "</MultiGeometry>";
+ function polyKML(rings){
+  var s="<Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing>"+
+   "<coordinates>"+kmlCoordStr(orientRing(rings[0],true))+
+   "</coordinates></LinearRing></outerBoundaryIs>";
+  for(var i=1;i<rings.length;i++)
+   s+="<innerBoundaryIs><LinearRing><coordinates>"+
+    kmlCoordStr(orientRing(rings[i],false))+
+    "</coordinates></LinearRing></innerBoundaryIs>";
+  return s+"</Polygon>";
+ }
+ if(geom.type==="Polygon")return polyKML(geom.coordinates);
+ if(geom.type==="MultiPolygon")
+  return"<MultiGeometry>"+geom.coordinates.map(polyKML).join("")+
+   "</MultiGeometry>";
+ return"";
+}
+function buildKML(docName,features,defaultColor){
+ var colors=[],styleId={};
+ features.forEach(function(f){
+  var c=f.color||defaultColor||"#2fbf71";
+  if(!(c in styleId)){styleId[c]="s"+colors.length;colors.push(c)}
+ });
+ var styles=colors.map(function(c){
+  return'<Style id="'+styleId[c]+'"><LineStyle><color>'+
+   hexToKmlColor(c,"ff")+'</color><width>3</width></LineStyle>'+
+   '<PolyStyle><color>'+hexToKmlColor(c,"66")+'</color></PolyStyle>'+
+   '<IconStyle><color>'+hexToKmlColor(c,"ff")+
+   '</color><scale>1.1</scale></IconStyle></Style>';
+ }).join("");
+ var placemarks=features.map(function(f){
+  var met=geomMetrics(f.geom),kind=geomKind(f.geom);
+  var descLines=[];
+  if(kind==="poligono"){
+   descLines.push("Área: "+fmt(met.areaHa,2)+" ha");
+   descLines.push("Perímetro: "+fmt(met.perimM,0)+" m");
+  }else if(kind==="linha"){
+   descLines.push("Distância: "+fmt(met.perimM,0)+" m ("+
+    fmt(met.perimM/1000,2)+" km)");
+  }
+  if(f.desc)descLines.push(f.desc);
+  var props=f.props||{},propKeys=Object.keys(props);
+  var ext=propKeys.length?"<ExtendedData>"+propKeys.map(function(k){
+   return'<Data name="'+esc(k)+'"><value>'+esc(props[k])+
+    "</value></Data>"}).join("")+"</ExtendedData>":"";
+  return"<Placemark><name>"+esc(f.name||"Sem nome")+"</name>"+
+   (descLines.length?"<description>"+esc(descLines.join("\n"))+
+    "</description>":"")+
+   "<styleUrl>#"+styleId[f.color||defaultColor||"#2fbf71"]+"</styleUrl>"+
+   ext+geomToKML(f.geom)+"</Placemark>";
+ }).join("");
+ return'<?xml version="1.0" encoding="UTF-8"?>\n'+
+  '<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>'+
+  esc(docName)+"</name>"+styles+placemarks+"</Document></kml>";
+}
+
+/* ---------- GeoJSON ---------- */
+function parseGeoJSON(text){
+ var obj;
+ try{obj=JSON.parse(text)}
+ catch(e){throw new Error("o arquivo GeoJSON está com defeito (JSON inválido)")}
+ var list=[];
+ if(obj.type==="FeatureCollection")list=obj.features||[];
+ else if(obj.type==="Feature")list=[obj];
+ else if(obj.type)list=[{type:"Feature",properties:{},geometry:obj}];
+ var warnings=[],features=[];
+ list.forEach(function(f,i){
+  var norm=normalizeGeom(f.geometry,warnings);
+  if(!norm)return;
+  var props=f.properties||{};
+  features.push({
+   name:featureNameFromProps(props,"Item "+(i+1)),
+   desc:String(props.description||props.descricao||props.DESCRICAO||""),
+   props:props,color:null,geom:norm});
+ });
+ if(!features.length)
+  throw new Error("o GeoJSON não tem geometrias para mostrar");
+ return{features:features,warnings:warnings};
+}
+
+/* ---------- projeção do .prj: WGS84/SIRGAS2000 geográfico e UTM ---------- */
+function inverseTransverseMercator(x,y,opt){
+ var a=opt.a,f=opt.f,k0=opt.k0,lat0=opt.lat0*Math.PI/180,
+     lon0=opt.lon0*Math.PI/180,fe=opt.fe,fn=opt.fn;
+ var e2=f*(2-f),ep2=e2/(1-e2);
+ var M=(y-fn)/k0+meridianArc(lat0,a,e2);
+ var mu=M/(a*(1-e2/4-3*e2*e2/64-5*e2*e2*e2/256));
+ var e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
+ var fp=mu+(3*e1/2-27*e1*e1*e1/32)*Math.sin(2*mu)+
+  (21*e1*e1/16-55*e1*e1*e1*e1/32)*Math.sin(4*mu)+
+  (151*e1*e1*e1/96)*Math.sin(6*mu)+(1097*e1*e1*e1*e1/512)*Math.sin(8*mu);
+ var sinFp=Math.sin(fp),cosFp=Math.cos(fp),tanFp=Math.tan(fp);
+ var C1=ep2*cosFp*cosFp,T1=tanFp*tanFp;
+ var N1=a/Math.sqrt(1-e2*sinFp*sinFp);
+ var R1=a*(1-e2)/Math.pow(1-e2*sinFp*sinFp,1.5);
+ var D=(x-fe)/(N1*k0);
+ var lat=fp-(N1*tanFp/R1)*(D*D/2-
+  (5+3*T1+10*C1-4*C1*C1-9*ep2)*Math.pow(D,4)/24+
+  (61+90*T1+298*C1+45*T1*T1-252*ep2-3*C1*C1)*Math.pow(D,6)/720);
+ var lng=lon0+(D-(1+2*T1+C1)*Math.pow(D,3)/6+
+  (5-2*C1+28*T1-8*C1*C1+8*ep2+24*T1*T1)*Math.pow(D,5)/120)/cosFp;
+ return[lng*180/Math.PI,lat*180/Math.PI];
+}
+function meridianArc(lat,a,e2){
+ return a*((1-e2/4-3*e2*e2/64-5*e2*e2*e2/256)*lat-
+  (3*e2/8+3*e2*e2/32+45*e2*e2*e2/1024)*Math.sin(2*lat)+
+  (15*e2*e2/256+45*e2*e2*e2/1024)*Math.sin(4*lat)-
+  (35*e2*e2*e2/3072)*Math.sin(6*lat));
+}
+function projectorFromPrj(prjText,sample){
+ var warnings=[];
+ if(!prjText){
+  if(sample&&Math.abs(sample[0])<=180&&Math.abs(sample[1])<=90){
+   warnings.push("sem arquivo .prj: assumi latitude/longitude (WGS84)");
+   return{fn:function(x,y){return[x,y]},warnings:warnings};
+  }
+  throw new Error("faltou o arquivo .prj no ZIP — sem ele não dá para saber "+
+   "a projeção das coordenadas. Exporte de novo incluindo o .prj");
+ }
+ var prj=String(prjText);
+ var epsgMatches=prj.match(/AUTHORITY\["EPSG","?(\d+)"?\]/gi)||[];
+ var epsg=null;
+ if(epsgMatches.length){
+  var last=epsgMatches[epsgMatches.length-1].match(/(\d+)/);
+  if(last)epsg=+last[1];
+ }
+ var isProjected=/PROJCS/i.test(prj);
+ if(!isProjected||epsg===4326||epsg===4674||epsg===4618||epsg===4269){
+  if(sample&&Math.abs(sample[0])>180)
+   throw new Error("o .prj diz latitude/longitude, mas as coordenadas vêm "+
+    "em metros — confira a projeção no QGIS e exporte em WGS84 ou UTM");
+  return{fn:function(x,y){return[x,y]},warnings:warnings};
+ }
+ var params={};
+ var paramRe=/PARAMETER\["([^"]+)",\s*([-\d.eE+]+)\]/gi,pm;
+ while((pm=paramRe.exec(prj)))params[pm[1].toLowerCase()]=parseFloat(pm[2]);
+ var spheroid=prj.match(/SPHEROID\["[^"]+",\s*([\d.]+),\s*([\d.]+)\]/i);
+ var a=spheroid?parseFloat(spheroid[1]):6378137;
+ var invF=spheroid?parseFloat(spheroid[2]):298.257223563;
+ var f=invF?1/invF:0;
+ var projName=(prj.match(/PROJECTION\["([^"]+)"\]/i)||[])[1]||"";
+ if(/transverse_mercator/i.test(projName)||
+    params.central_meridian!==undefined){
+  var opt={
+   a:a,f:f,
+   k0:params.scale_factor||0.9996,
+   lat0:params.latitude_of_origin||0,
+   lon0:params.central_meridian,
+   fe:params.false_easting!==undefined?params.false_easting:500000,
+   fn:params.false_northing!==undefined?params.false_northing:10000000
+  };
+  if(opt.lon0===undefined&&epsg){
+   var zone=null,south=true;
+   if(epsg>=31978&&epsg<=31985){zone=epsg-31960;south=true}
+   else if(epsg>=32701&&epsg<=32760){zone=epsg-32700;south=true}
+   else if(epsg>=32601&&epsg<=32660){zone=epsg-32600;south=false}
+   if(zone){opt.lon0=zone*6-183;opt.fn=south?10000000:0}
+  }
+  if(opt.lon0===undefined)
+   throw new Error("não achei o meridiano central no .prj — exporte em "+
+    "WGS84 (EPSG:4326) ou UTM SIRGAS2000 no QGIS");
+  return{fn:function(x,y){return inverseTransverseMercator(x,y,opt)},
+   warnings:warnings};
+ }
+ throw new Error("projeção \""+projName+"\" ainda não abre aqui — no QGIS, "+
+  "exporte a camada em WGS84 (EPSG:4326) ou UTM SIRGAS2000 e suba de novo");
+}
+
+/* ---------- shapefile: ler .shp + .dbf ---------- */
+function decodeTextBytes(bytes,label){
+ try{return new TextDecoder(label||"utf-8").decode(bytes)}
+ catch(e){return new TextDecoder("windows-1252").decode(bytes)}
+}
+function parseDBF(buf,cpgText){
+ if(!buf||buf.byteLength<32)return[];
+ var dv=new DataView(buf),bytes=new Uint8Array(buf);
+ var numRecords=dv.getUint32(4,true),headerLen=dv.getUint16(8,true),
+     recordLen=dv.getUint16(10,true);
+ var fields=[],p=32;
+ while(p+32<=headerLen&&bytes[p]!==0x0D){
+  var nameBytes=bytes.slice(p,p+11),end=nameBytes.indexOf(0);
+  if(end>=0)nameBytes=nameBytes.slice(0,end);
+  var name=decodeTextBytes(nameBytes,"windows-1252").trim();
+  fields.push({name:name,type:String.fromCharCode(bytes[p+11]),
+   length:bytes[p+16],decimals:bytes[p+17]});
+  p+=32;
+ }
+ var label="utf-8";
+ if(cpgText){
+  var cpg=String(cpgText).trim().toUpperCase();
+  if(/8859|1252|ANSI|ISO/.test(cpg))label="windows-1252";
+  else if(/UTF/.test(cpg))label="utf-8";
+  else if(/^\d+$/.test(cpg))label="windows-"+cpg;
+ }
+ var records=[];
+ for(var r=0;r<numRecords;r++){
+  var start=headerLen+r*recordLen;
+  if(start+recordLen>bytes.length)break;
+  var props={},off=start+1;
+  fields.forEach(function(fd){
+   var raw=bytes.slice(off,off+fd.length);off+=fd.length;
+   var value=null;
+   if(fd.type==="I"&&fd.length===4){
+    value=new DataView(raw.buffer,raw.byteOffset,4).getInt32(0,true);
+   }else if(fd.type==="L"){
+    var ch=String.fromCharCode(raw[0]);
+    value=(ch==="T"||ch==="t"||ch==="Y"||ch==="y")?true:
+     ((ch==="F"||ch==="f"||ch==="N"||ch==="n")?false:null);
+   }else{
+    var text;
+    if(label==="utf-8"){
+     try{text=new TextDecoder("utf-8",{fatal:true}).decode(raw)}
+     catch(e){text=new TextDecoder("windows-1252").decode(raw)}
+    }else text=decodeTextBytes(raw,label);
+    text=text.replace(/\0/g,"").trim();
+    if(fd.type==="N"||fd.type==="F"){
+     value=text===""?null:parseFloat(text.replace(",","."));
+     if(value!==null&&!isFinite(value))value=text;
+    }else if(fd.type==="D"&&/^\d{8}$/.test(text)){
+     value=text.slice(0,4)+"-"+text.slice(4,6)+"-"+text.slice(6,8);
+    }else value=text===""?null:text;
+   }
+   if(fd.name)props[fd.name]=value;
+  });
+  records.push(props);
+ }
+ return records;
+}
+function pointInRingXY(pt,ring){
+ var inside=false;
+ for(var i=0,j=ring.length-1;i<ring.length;j=i++){
+  var xi=ring[i][0],yi=ring[i][1],xj=ring[j][0],yj=ring[j][1];
+  if(((yi>pt[1])!==(yj>pt[1]))&&
+     (pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi))inside=!inside;
+ }
+ return inside;
+}
+function ringsToPolygons(rings){
+ var closed=rings.map(closeRing).filter(function(r){return r.length>3});
+ var outers=[],holes=[];
+ closed.forEach(function(ring){
+  var depth=0;
+  closed.forEach(function(other){
+   if(other!==ring&&pointInRingXY(ring[0],other))depth++});
+  if(depth%2===0)outers.push([ring]);
+  else holes.push(ring);
+ });
+ holes.forEach(function(hole){
+  var best=null,bestArea=Infinity;
+  outers.forEach(function(poly){
+   if(pointInRingXY(hole[0],poly[0])){
+    var a=Math.abs(ringSignedArea(poly[0]));
+    if(a<bestArea){bestArea=a;best=poly}}
+  });
+  if(best)best.push(hole);
+  else outers.push([hole]);
+ });
+ return outers;
+}
+function parseShapefile(shpBuf,dbfBuf,prjText,cpgText){
+ var dv=new DataView(shpBuf);
+ if(shpBuf.byteLength<100||dv.getInt32(0,false)!==9994)
+  throw new Error("o arquivo .shp está com defeito ou não é um shapefile");
+ var rawGeoms=[],p=100;
+ while(p+8<=shpBuf.byteLength){
+  var contentWords=dv.getInt32(p+4,false);
+  var start=p+8,contentBytes=contentWords*2;
+  if(contentBytes<4||start+contentBytes>shpBuf.byteLength)break;
+  var type=dv.getInt32(start,true),geom=null;
+  function dbl(off){return dv.getFloat64(start+off,true)}
+  if(type===1||type===11||type===21){
+   geom={type:"Point",coordinates:[dbl(4),dbl(12)]};
+  }else if(type===8||type===18||type===28){
+   var nPts=dv.getInt32(start+36,true),pts=[];
+   for(var i=0;i<nPts;i++)pts.push([dbl(40+i*16),dbl(48+i*16)]);
+   geom={type:"MultiPoint",coordinates:pts};
+  }else if(type===3||type===5||type===13||type===15||type===23||type===25){
+   var numParts=dv.getInt32(start+36,true),
+       numPoints=dv.getInt32(start+40,true),parts=[],points=[],j;
+   for(j=0;j<numParts;j++)parts.push(dv.getInt32(start+44+j*4,true));
+   var ptsOff=44+numParts*4;
+   for(j=0;j<numPoints;j++)
+    points.push([dbl(ptsOff+j*16),dbl(ptsOff+j*16+8)]);
+   var segments=parts.map(function(from,idx){
+    var to=idx+1<parts.length?parts[idx+1]:numPoints;
+    return points.slice(from,to)});
+   if(type===3||type===13||type===23){
+    geom=segments.length===1?
+     {type:"LineString",coordinates:segments[0]}:
+     {type:"MultiLineString",coordinates:segments};
+   }else{
+    var polys=ringsToPolygons(segments);
+    geom=polys.length===1?
+     {type:"Polygon",coordinates:polys[0]}:
+     {type:"MultiPolygon",coordinates:polys};
+   }
+  }
+  rawGeoms.push(geom);
+  p=start+contentBytes;
+ }
+ var sample=null;
+ rawGeoms.forEach(function(g){
+  if(sample||!g)return;
+  eachCoord(g,function(c){if(!sample)sample=c})});
+ var projector=projectorFromPrj(prjText,sample);
+ var warnings=projector.warnings.slice();
+ var records=dbfBuf?parseDBF(dbfBuf,cpgText):[];
+ if(!dbfBuf)warnings.push("sem arquivo .dbf: a camada veio sem atributos");
+ if(dbfBuf&&records.length!==rawGeoms.length)
+  warnings.push("o .dbf tem "+records.length+" registros e o .shp tem "+
+   rawGeoms.length+" desenhos — juntei pela ordem");
+ var features=[];
+ rawGeoms.forEach(function(g,i){
+  if(!g)return;
+  var projected=JSON.parse(JSON.stringify(g));
+  (function walk(coords){
+   if(typeof coords[0]==="number"){
+    var ll=projector.fn(coords[0],coords[1]);
+    coords[0]=ll[0];coords[1]=ll[1];
+   }else coords.forEach(walk);
+  })(projected.coordinates);
+  var norm=normalizeGeom(projected,warnings);
+  if(!norm)return;
+  var props=records[i]||{};
+  features.push({
+   name:featureNameFromProps(props,"Item "+(i+1)),
+   desc:String(props.DESCRICAO||props.descricao||props.DESC||""),
+   props:props,color:null,geom:norm});
+ });
+ if(!features.length)
+  throw new Error("o shapefile não tem desenhos válidos para mostrar");
+ return{features:features,warnings:warnings};
+}
+
+/* ---------- shapefile: gerar ZIP (.shp/.shx/.dbf/.prj/.cpg) ---------- */
+var WGS84_PRJ='GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",'+
+ 'SPHEROID["WGS_1984",6378137.0,298.257223563]],'+
+ 'PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433],'+
+ 'AUTHORITY["EPSG","4326"]]';
+function shpHeader(shapeType,bbox,fileBytes){
+ var buf=new ArrayBuffer(100),dv=new DataView(buf);
+ dv.setInt32(0,9994,false);
+ dv.setInt32(24,fileBytes/2,false);
+ dv.setInt32(28,1000,true);
+ dv.setInt32(32,shapeType,true);
+ dv.setFloat64(36,bbox.w,true);dv.setFloat64(44,bbox.s,true);
+ dv.setFloat64(52,bbox.e,true);dv.setFloat64(60,bbox.n,true);
+ return new Uint8Array(buf);
+}
+function shpRecordContent(shapeType,geom){
+ var parts=[],points=[];
+ if(shapeType===1){
+  var buf1=new ArrayBuffer(20),dv1=new DataView(buf1);
+  dv1.setInt32(0,1,true);
+  dv1.setFloat64(4,geom.coordinates[0],true);
+  dv1.setFloat64(12,geom.coordinates[1],true);
+  return new Uint8Array(buf1);
+ }
+ if(shapeType===8){
+  points=geom.type==="Point"?[geom.coordinates]:geom.coordinates;
+ }else if(shapeType===3){
+  parts=geom.type==="LineString"?[geom.coordinates]:geom.coordinates;
+ }else if(shapeType===5){
+  var polys=geom.type==="Polygon"?[geom.coordinates]:geom.coordinates;
+  polys.forEach(function(rings){
+   rings.forEach(function(ring,idx){
+    parts.push(orientRing(ring,idx!==0))})});
+ }
+ if(shapeType!==8){
+  parts.forEach(function(part){
+   part.forEach(function(c){points.push(c)})});
+ }
+ var bbox=featuresBounds([{geom:geom}])||{w:0,s:0,e:0,n:0};
+ var size=shapeType===8?40+points.length*16:
+  44+parts.length*4+points.length*16;
+ var buf=new ArrayBuffer(size),dv=new DataView(buf),off=0;
+ dv.setInt32(off,shapeType,true);off+=4;
+ dv.setFloat64(off,bbox.w,true);dv.setFloat64(off+8,bbox.s,true);
+ dv.setFloat64(off+16,bbox.e,true);dv.setFloat64(off+24,bbox.n,true);
+ off+=32;
+ if(shapeType===8){
+  dv.setInt32(off,points.length,true);off+=4;
+ }else{
+  dv.setInt32(off,parts.length,true);
+  dv.setInt32(off+4,points.length,true);off+=8;
+  var idx=0;
+  parts.forEach(function(part){
+   dv.setInt32(off,idx,true);off+=4;idx+=part.length});
+ }
+ points.forEach(function(c){
+  dv.setFloat64(off,c[0],true);dv.setFloat64(off+8,c[1],true);off+=16});
+ return new Uint8Array(buf);
+}
+function buildSHPandSHX(shapeType,features){
+ var contents=features.map(function(f){
+  return shpRecordContent(shapeType,f.geom)});
+ var bbox=featuresBounds(features)||{w:0,s:0,e:0,n:0};
+ var shpSize=100,offsets=[];
+ contents.forEach(function(c){
+  offsets.push(shpSize);shpSize+=8+c.length});
+ var shp=new Uint8Array(shpSize);
+ shp.set(shpHeader(shapeType,bbox,shpSize),0);
+ var shx=new Uint8Array(100+contents.length*8);
+ shx.set(shpHeader(shapeType,bbox,shx.length),0);
+ var dvShp=new DataView(shp.buffer),dvShx=new DataView(shx.buffer);
+ contents.forEach(function(c,i){
+  var off=offsets[i];
+  dvShp.setInt32(off,i+1,false);
+  dvShp.setInt32(off+4,c.length/2,false);
+  shp.set(c,off+8);
+  dvShx.setInt32(100+i*8,off/2,false);
+  dvShx.setInt32(100+i*8+4,c.length/2,false);
+ });
+ return{shp:shp,shx:shx};
+}
+function buildDBF(features){
+ var fields=[
+  {name:"NOME",type:"C",length:80,decimals:0},
+  {name:"AREA_HA",type:"N",length:14,decimals:4},
+  {name:"PERIM_M",type:"N",length:14,decimals:2}
+ ];
+ var headerLen=32+fields.length*32+1,recordLen=1+80+14+14;
+ var buf=new Uint8Array(headerLen+features.length*recordLen+1);
+ var dv=new DataView(buf.buffer),now=new Date();
+ buf[0]=0x03;buf[1]=now.getFullYear()-1900;
+ buf[2]=now.getMonth()+1;buf[3]=now.getDate();
+ dv.setUint32(4,features.length,true);
+ dv.setUint16(8,headerLen,true);dv.setUint16(10,recordLen,true);
+ var enc=new TextEncoder();
+ fields.forEach(function(fd,i){
+  var p=32+i*32;
+  buf.set(enc.encode(fd.name),p);
+  buf[p+11]=fd.type.charCodeAt(0);
+  buf[p+16]=fd.length;buf[p+17]=fd.decimals;
+ });
+ buf[headerLen-1]=0x0D;
+ features.forEach(function(f,i){
+  var p=headerLen+i*recordLen;
+  buf[p]=0x20;
+  var name=String(f.name||"");
+  var nameBytes=enc.encode(name);
+  while(nameBytes.length>80){
+   name=name.slice(0,-1);nameBytes=enc.encode(name)}
+  for(var q=0;q<80;q++)buf[p+1+q]=0x20;
+  buf.set(nameBytes,p+1);
+  var met=geomMetrics(f.geom);
+  var area=met.areaHa.toFixed(4),perim=met.perimM.toFixed(2);
+  var areaBytes=enc.encode(area.slice(-14)),perimBytes=enc.encode(perim.slice(-14));
+  for(q=0;q<14;q++){buf[p+81+q]=0x20;buf[p+95+q]=0x20}
+  buf.set(areaBytes,p+81+14-areaBytes.length);
+  buf.set(perimBytes,p+95+14-perimBytes.length);
+ });
+ buf[buf.length-1]=0x1A;
+ return buf;
+}
+function buildShapeZip(baseName,features){
+ var groups={poligono:[],linha:[],ponto:[]};
+ features.forEach(function(f){
+  var kind=geomKind(f.geom);
+  if(groups[kind])groups[kind].push(f)});
+ var kinds=Object.keys(groups).filter(function(k){return groups[k].length});
+ if(!kinds.length)throw new Error("nada para baixar em shapefile");
+ var enc=new TextEncoder(),files=[];
+ kinds.forEach(function(kind){
+  var list=groups[kind];
+  var shapeType=kind==="poligono"?5:(kind==="linha"?3:
+   (list.some(function(f){return f.geom.type==="MultiPoint"})?8:1));
+  var suffix=kinds.length>1?"_"+kind+"s":"";
+  var pair=buildSHPandSHX(shapeType,list);
+  files.push({name:baseName+suffix+".shp",data:pair.shp});
+  files.push({name:baseName+suffix+".shx",data:pair.shx});
+  files.push({name:baseName+suffix+".dbf",data:buildDBF(list)});
+  files.push({name:baseName+suffix+".prj",data:enc.encode(WGS84_PRJ)});
+  files.push({name:baseName+suffix+".cpg",data:enc.encode("UTF-8")});
+ });
+ return zipStore(files);
+}
+function slugFileName(name){
+ var s=norm(name||"arquivo").replace(/[^a-z0-9]+/g,"-")
+  .replace(/^-+|-+$/g,"");
+ return s||"arquivo";
+}
+
+/* ---------- guardar no aparelho (IndexedDB) ---------- */
+var userDBP=null;
+function userDB(){
+ if(!window.indexedDB)return Promise.reject(new Error("sem IndexedDB"));
+ if(!userDBP)userDBP=new Promise(function(res,rej){
+  var req=indexedDB.open("mfs-userdata",1);
+  req.onupgradeneeded=function(){
+   req.result.createObjectStore("layers",{keyPath:"id"});
+   req.result.createObjectStore("polygons",{keyPath:"id"});
+  };
+  req.onsuccess=function(){res(req.result)};
+  req.onerror=function(){rej(req.error)};
+ });
+ return userDBP;
+}
+function idbAll(store){
+ return userDB().then(function(db){return new Promise(function(res,rej){
+  var req=db.transaction(store,"readonly").objectStore(store).getAll();
+  req.onsuccess=function(){res(req.result||[])};
+  req.onerror=function(){rej(req.error)};
+ })});
+}
+function idbPut(store,value){
+ return userDB().then(function(db){return new Promise(function(res,rej){
+  var tx=db.transaction(store,"readwrite");
+  tx.objectStore(store).put(value);
+  tx.oncomplete=function(){res()};
+  tx.onerror=function(){rej(tx.error)};
+ })});
+}
+function idbDelete(store,id){
+ return userDB().then(function(db){return new Promise(function(res,rej){
+  var tx=db.transaction(store,"readwrite");
+  tx.objectStore(store).delete(id);
+  tx.oncomplete=function(){res()};
+  tx.onerror=function(){rej(tx.error)};
+ })});
+}
+
+var LAYER_COLORS=["#ff5d8f","#00c2ff","#ffd23f","#9b5cff","#ff7a1a",
+ "#2ee6a8","#ff4d4d","#4da3ff","#c6ff4d","#ff4dd2"];
+var importedLayers=[],userPolygons=[],userDataLoaded=false;
+var importedLayerGroup=null,userPolyLayer=null,drawLayer=null;
+var drawState=null,editState=null,drawTimer=null;
+
+function nextLayerColor(){
+ return LAYER_COLORS[importedLayers.length%LAYER_COLORS.length];
+}
+function loadUserData(){
+ if(userDataLoaded)return;
+ userDataLoaded=true;
+ Promise.all([idbAll("layers"),idbAll("polygons")]).then(function(res){
+  importedLayers=(res[0]||[]).sort(function(a,b){
+   return String(b.date).localeCompare(String(a.date))});
+  userPolygons=(res[1]||[]).sort(function(a,b){
+   return String(b.date).localeCompare(String(a.date))});
+  renderImportedLayers();renderUserPolygons();
+  if(currentPanel==="camadas")panelCamadas();
+  if(currentPanel==="poligono")panelPoligono();
+ }).catch(function(){
+  toast("Não consegui ler as camadas guardadas neste aparelho.",4500);
+ });
+}
+function kindCounts(features){
+ var c={poligono:0,linha:0,ponto:0};
+ features.forEach(function(f){var k=geomKind(f.geom);if(k in c)c[k]++});
+ return c;
+}
+function kindSummary(features){
+ var c=kindCounts(features),parts=[];
+ if(c.poligono)parts.push(c.poligono+(c.poligono>1?" polígonos":" polígono"));
+ if(c.linha)parts.push(c.linha+(c.linha>1?" linhas":" linha"));
+ if(c.ponto)parts.push(c.ponto+(c.ponto>1?" pontos":" ponto"));
+ return parts.join(" · ")||"sem desenhos";
+}
+function renderImportedLayers(){
+ if(!importedLayerGroup)return;
+ importedLayerGroup.clearLayers();
+ importedLayers.forEach(function(layer){
+  if(layer.visible===false)return;
+  var fc={type:"FeatureCollection",features:layer.features.map(function(f){
+   return{type:"Feature",properties:{_f:f},geometry:f.geom}})};
+  L.geoJSON(fc,{
+   style:function(feat){
+    var c=(feat.properties._f&&feat.properties._f.color)||layer.color;
+    return{color:c,weight:3,opacity:.95,fillColor:c,fillOpacity:.28};
+   },
+   pointToLayer:function(feat,latlng){
+    var c=(feat.properties._f&&feat.properties._f.color)||layer.color;
+    return L.circleMarker(latlng,{radius:8,color:"#10211a",weight:2,
+     fillColor:c,fillOpacity:1});
+   },
+   onEachFeature:function(feat,lyr){
+    lyr.on("click",function(ev){
+     if(mode){onMapTap(ev.latlng);return}
+     openImportedFeature(layer,feat.properties._f);
+    });
+   }
+  }).addTo(importedLayerGroup);
+ });
+}
+function openImportedFeature(layer,f){
+ var met=geomMetrics(f.geom),kind=geomKind(f.geom);
+ var html="<div class='kv'><span>Camada</span><b>"+esc(layer.name)+"</b></div>";
+ if(kind==="poligono")
+  html+="<div class='kv'><span>Área</span><b>"+fmt(met.areaHa,2)+
+   " ha</b></div><div class='kv'><span>Perímetro</span><b>"+
+   fmtDist(met.perimM)+"</b></div>";
+ else if(kind==="linha")
+  html+="<div class='kv'><span>Distância</span><b>"+
+   fmtDist(met.perimM)+"</b></div>";
+ if(f.desc)html+="<p class='note'>"+esc(f.desc)+"</p>";
+ var props=f.props||{};
+ Object.keys(props).slice(0,30).forEach(function(k){
+  if(props[k]===null||props[k]==="")return;
+  html+="<div class='kv'><span>"+esc(k)+"</span><b>"+
+   esc(props[k])+"</b></div>";
+ });
+ html+="<h3 style='margin:16px 0 4px'>Baixar este desenho</h3>"+
+  exportItemRow("feature",layer.id+"|"+importedLayers.indexOf(layer)+
+   "|"+layer.features.indexOf(f));
+ openSheet(f.name||"Desenho importado",html,null);
+ bindExportItems();
+}
+function polygonFeature(p){
+ return{name:p.name,
+  desc:"Polígono "+(p.method==="gps"?"marcado pelo GPS":"desenhado no mapa")+
+   (p.talhao?"\n"+p.talhao+(p.farm?" · "+p.farm:""):""),
+  props:{AREA_HA:Number(p.areaHa.toFixed(4)),
+   PERIM_M:Number(p.perimM.toFixed(2)),
+   METODO:p.method==="gps"?"GPS":"manual"},
+  color:p.color,
+  geom:{type:"Polygon",coordinates:[
+   p.pts.map(function(pt){return[pt[1],pt[0]]})]}};
+}
+function trackFeature(tr){
+ return{name:tr.name,
+  desc:"Trilha "+(tr.manual?"desenhada no mapa":"gravada pelo GPS"),
+  props:{DIST_M:Number((tr.dist||trackDistance(tr.pts)).toFixed(1)),
+   TIPO:tr.manual?"manual":"GPS"},
+  color:"#ffcf3f",
+  geom:{type:"LineString",coordinates:
+   tr.pts.map(function(pt){return[pt[1],pt[0]]})}};
+}
+function renderUserPolygons(){
+ if(!userPolyLayer)return;
+ userPolyLayer.clearLayers();
+ userPolygons.forEach(function(p){
+  var poly=L.polygon(p.pts,{color:p.color,weight:3.5,opacity:1,
+   fillColor:p.color,fillOpacity:.30}).addTo(userPolyLayer);
+  poly.on("click",function(ev){
+   if(mode){onMapTap(ev.latlng);return}
+   openUserPolygon(p.id);
+  });
+  var cen=polygonCentroid(p.pts);
+  L.marker(cen,{interactive:false,keyboard:false,icon:L.divIcon({
+   className:"",iconSize:null,
+   html:'<div class="tallabel" style="border-color:'+p.color+'">'+
+    esc(p.name)+" · "+fmt(p.areaHa,2)+" ha</div>"})}).addTo(userPolyLayer);
+ });
+}
+function polygonCentroid(pts){
+ var lat=0,lng=0;
+ pts.forEach(function(p){lat+=p[0];lng+=p[1]});
+ return[lat/pts.length,lng/pts.length];
+}
+function polygonTalhaoInfo(pts){
+ var cen=polygonCentroid(pts);
+ var t=talhaoAt(cen[0],cen[1]);
+ if(!t){
+  for(var i=0;i<pts.length&&!t;i++)t=talhaoAt(pts[i][0],pts[i][1]);
+ }
+ return t?{talhao:talLabel(t),farm:t.farm.name}:{talhao:"",farm:""};
+}
+
+/* ---------- baixar KML / KMZ / shape ---------- */
+function exportItemRow(kind,id){
+ return"<div class='rowbtns exp-row'>"+
+  "<button class='bigbtn sec' data-expitem='"+kind+":"+id+":kml'>Baixar KML</button>"+
+  "<button class='bigbtn sec' data-expitem='"+kind+":"+id+":kmz'>Baixar KMZ</button>"+
+  "<button class='bigbtn sec' data-expitem='"+kind+":"+id+":shape'>Baixar shape</button></div>";
+}
+function bindExportItems(){
+ document.querySelectorAll("[data-expitem]").forEach(function(b){
+  b.onclick=function(){
+   var parts=b.dataset.expitem.split(":");
+   exportItem(parts[0],parts.slice(1,-1).join(":"),
+    parts[parts.length-1]);
+  };
+ });
+}
+function deliverFile(blob,name){
+ var isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+ if(isIOS&&navigator.canShare&&window.File){
+  try{
+   var file=new File([blob],name,{type:blob.type});
+   if(navigator.canShare({files:[file]})){
+    navigator.share({files:[file],title:name}).catch(function(err){
+     if(err&&err.name!=="AbortError")downloadBlob(blob,name)});
+    return;
+   }
+  }catch(e){}
+ }
+ downloadBlob(blob,name);
+}
+function exportFeatures(docName,features,color,format){
+ try{
+  var base=slugFileName(docName);
+  if(format==="kml"){
+   var kml=buildKML(docName,features,color);
+   deliverFile(new Blob([kml],
+    {type:"application/vnd.google-earth.kml+xml"}),base+".kml");
+   toast("KML gerado: "+base+".kml");
+  }else if(format==="kmz"){
+   var kml2=buildKML(docName,features,color);
+   var zip=zipStore([{name:"doc.kml",
+    data:new TextEncoder().encode(kml2)}]);
+   deliverFile(new Blob([zip],
+    {type:"application/vnd.google-earth.kmz"}),base+".kmz");
+   toast("KMZ gerado: "+base+".kmz");
+  }else if(format==="shape"){
+   var zip2=buildShapeZip(base,features);
+   deliverFile(new Blob([zip2],{type:"application/zip"}),
+    base+"-shape.zip");
+   toast("Shape gerado: "+base+"-shape.zip (.shp, .shx, .dbf, .prj)");
+  }
+ }catch(err){
+  toast("Não consegui gerar o arquivo: "+err.message,6000);
+ }
+}
+function exportItem(kind,id,format){
+ if(kind==="polygon"){
+  var p=userPolygons.filter(function(x){return String(x.id)===id})[0];
+  if(p)exportFeatures(p.name,[polygonFeature(p)],p.color,format);
+ }else if(kind==="track"){
+  var tr=tracks[+id];
+  if(tr)exportFeatures(tr.name,[trackFeature(tr)],"#ffcf3f",format);
+ }else if(kind==="layer"){
+  var layer=importedLayers.filter(function(x){
+   return String(x.id)===id})[0];
+  if(layer)exportFeatures(layer.name,layer.features,layer.color,format);
+ }else if(kind==="feature"){
+  var parts=id.split("|");
+  var lay=importedLayers[+parts[1]];
+  var f=lay&&lay.features[+parts[2]];
+  if(f)exportFeatures(f.name,[f],f.color||lay.color,format);
+ }
+}
+
+/* ---------- subir arquivo: shape, KMZ, KML, GeoJSON ---------- */
+function importError(err){
+ modal("<h3>Não consegui subir esse arquivo</h3>"+
+  "<p class='note'>"+esc(err.message||err)+"</p>"+
+  "<p class='note'>Formatos que abrem aqui: <b>shape</b> em ZIP com "+
+  ".shp, .shx, .dbf e .prj juntos, <b>KMZ</b>, <b>KML</b> e "+
+  "<b>GeoJSON</b>. Nada do que já estava no mapa foi alterado.</p>"+
+  "<button class='bigbtn' id='imperrok'>Entendi</button>");
+ $("imperrok").onclick=closeModal;
+}
+function entriesByExt(entries){
+ var map={};
+ entries.forEach(function(e){
+  var base=e.name.split("/").pop();
+  var ext=(base.split(".").pop()||"").toLowerCase();
+  if(!map[ext])map[ext]=[];
+  map[ext].push({name:base,path:e.name,data:e.data});
+ });
+ return map;
+}
+function parseImportedEntries(entries,sourceName){
+ var byExt=entriesByExt(entries);
+ if(byExt.shp&&byExt.shp.length){
+  var shp=byExt.shp[0];
+  var stem=shp.name.replace(/\.shp$/i,"").toLowerCase();
+  function sibling(ext){
+   var list=byExt[ext]||[];
+   var same=list.filter(function(e){
+    return e.name.replace(new RegExp("\\."+ext+"$","i"),"")
+     .toLowerCase()===stem})[0];
+   return same||list[0]||null;
+  }
+  var dbf=sibling("dbf"),prj=sibling("prj"),cpg=sibling("cpg");
+  var result=parseShapefile(
+   shp.data.buffer.slice(shp.data.byteOffset,
+    shp.data.byteOffset+shp.data.byteLength),
+   dbf?dbf.data.buffer.slice(dbf.data.byteOffset,
+    dbf.data.byteOffset+dbf.data.byteLength):null,
+   prj?decodeTextBytes(prj.data,"utf-8"):null,
+   cpg?decodeTextBytes(cpg.data,"utf-8"):null);
+  result.suggestedName=shp.name.replace(/\.shp$/i,"");
+  return result;
+ }
+ if(byExt.kml&&byExt.kml.length){
+  var kmlEntry=byExt.kml.filter(function(e){
+   return e.name.toLowerCase()==="doc.kml"})[0]||byExt.kml[0];
+  var kres=parseKML(decodeTextBytes(kmlEntry.data,"utf-8"));
+  kres.suggestedName=sourceName.replace(/\.(kmz|kml|zip)$/i,"");
+  return kres;
+ }
+ var gjEntry=(byExt.geojson||byExt.json||[])[0];
+ if(gjEntry){
+  var gres=parseGeoJSON(decodeTextBytes(gjEntry.data,"utf-8"));
+  gres.suggestedName=sourceName.replace(/\.(geojson|json|zip)$/i,"");
+  return gres;
+ }
+ var found=entries.map(function(e){return e.name}).join(", ");
+ throw new Error("dentro do ZIP não achei .shp nem .kml. Veio: "+found+
+  ". Para shape, o ZIP precisa ter .shp, .shx, .dbf e .prj juntos");
+}
+function readFileBuffer(file){
+ return file.arrayBuffer?file.arrayBuffer():new Promise(function(res,rej){
+  var r=new FileReader();
+  r.onload=function(){res(r.result)};
+  r.onerror=function(){rej(r.error)};
+  r.readAsArrayBuffer(file);
+ });
+}
+function handleImportFiles(fileList){
+ var files=Array.prototype.slice.call(fileList||[]);
+ if(!files.length)return;
+ toast("Lendo o arquivo...");
+ setTimeout(function(){
+  var work;
+  if(files.length===1){
+   var file=files[0],ext=(file.name.split(".").pop()||"").toLowerCase();
+   work=readFileBuffer(file).then(function(buf){
+    if(ext==="zip"||ext==="kmz"){
+     return parseImportedEntries(unzipEntries(buf),file.name);
+    }
+    if(ext==="kml"){
+     var r=parseKML(decodeTextBytes(new Uint8Array(buf),"utf-8"));
+     r.suggestedName=file.name.replace(/\.kml$/i,"");return r;
+    }
+    if(ext==="geojson"||ext==="json"){
+     var r2=parseGeoJSON(decodeTextBytes(new Uint8Array(buf),"utf-8"));
+     r2.suggestedName=file.name.replace(/\.(geojson|json)$/i,"");return r2;
+    }
+    if(ext==="shp"){
+     throw new Error("veio só o .shp. Selecione junto o .shx, o .dbf e "+
+      "o .prj do mesmo shape — ou suba tudo dentro de um ZIP");
+    }
+    throw new Error("formato ."+ext+" não abre aqui. Suba shape em ZIP, "+
+     "KMZ, KML ou GeoJSON");
+   });
+  }else{
+   work=Promise.all(files.map(function(f){
+    return readFileBuffer(f).then(function(buf){
+     return{name:f.name,data:new Uint8Array(buf)}});
+   })).then(function(entries){
+    var byExt=entriesByExt(entries);
+    if(!byExt.shp)
+     throw new Error("selecionando vários arquivos, precisa vir o .shp "+
+      "junto com .shx, .dbf e .prj");
+    return parseImportedEntries(entries,byExt.shp[0].name);
+   });
+  }
+  work.then(function(result){
+   result.sourceName=files.map(function(f){return f.name}).join(", ");
+   askImportLayer(result);
+  }).catch(importError);
+ },60);
+}
+function askImportLayer(result){
+ var color=nextLayerColor();
+ var warnings=(result.warnings||[]).filter(function(w,i,arr){
+  return arr.indexOf(w)===i});
+ modal("<h3>Subir camada</h3>"+
+  "<p class='note'><b>"+result.features.length+" desenhos</b> ("+
+  esc(kindSummary(result.features))+") de "+
+  esc(result.sourceName||"arquivo")+".</p>"+
+  (warnings.length?"<p class='note warn'>"+warnings.map(esc).join("<br>")+
+   "</p>":"")+
+  "<label class='lbl'>Nome da camada</label>"+
+  "<input type='text' id='impname' value='"+
+  esc(result.suggestedName||"Camada importada")+"'>"+
+  "<label class='lbl'>Cor no mapa</label><div class='swatches' id='impsw'>"+
+  LAYER_COLORS.map(function(c){
+   return"<button data-color='"+c+"' class='swatch"+
+    (c===color?" on":"")+"' style='background:"+c+
+    "' aria-label='Cor "+c+"'></button>"}).join("")+"</div>"+
+  "<div class='rowbtns'><button class='bigbtn sec' id='impcancel'>Cancelar</button>"+
+  "<button class='bigbtn' id='impsave'>Salvar camada</button></div>");
+ document.querySelectorAll("#impsw .swatch").forEach(function(b){
+  b.onclick=function(){
+   color=b.dataset.color;
+   document.querySelectorAll("#impsw .swatch").forEach(function(x){
+    x.classList.toggle("on",x===b)});
+  };
+ });
+ $("impcancel").onclick=closeModal;
+ $("impsave").onclick=function(){
+  var layer={
+   id:"lay-"+Date.now(),
+   name:$("impname").value.trim()||"Camada importada",
+   color:color,visible:true,
+   date:new Date().toISOString(),
+   source:result.sourceName||"",
+   features:result.features
+  };
+  idbPut("layers",layer).then(function(){
+   importedLayers.unshift(layer);
+   renderImportedLayers();closeModal();
+   toast("Camada \""+layer.name+"\" salva no aparelho: "+
+    layer.features.length+" desenhos.",4500);
+   fitFeatures(layer.features);
+   panelCamadas();
+  }).catch(function(err){
+   importError(new Error("não consegui guardar a camada no aparelho ("+
+    (err&&err.message||err)+"). Pode ser falta de espaço"));
+  });
+ };
+}
+function fitFeatures(features){
+ var b=featuresBounds(features);
+ if(!b)return;
+ if(typeof geoMode!=="undefined"&&geoMode)exitGeoMap();
+ closeSheet();
+ if(b.w===b.e&&b.s===b.n)map.setView([b.s,b.w],16);
+ else map.fitBounds([[b.s,b.w],[b.n,b.e]],{padding:[36,36]});
+}
+function importHtmlCamadas(){
+ var html="<h3 style='margin:20px 0 4px'>Subir arquivo</h3>"+
+  "<button class='bigbtn' id='impbtn'>Importar shape, KMZ ou KML</button>"+
+  "<p class='note'>Também aceita <b>GeoJSON</b> e <b>ZIP de shapefile</b> "+
+  "(.shp, .shx, .dbf e .prj juntos). A camada fica guardada "+
+  "<b>no aparelho</b> e não mexe nos talhões, pontos nem trilhas.</p>"+
+  "<h3 style='margin:16px 0 4px'>Camadas importadas ("+
+  importedLayers.length+")</h3>";
+ if(!userDataLoaded)html+="<p class='note'>Carregando camadas guardadas...</p>";
+ else if(!importedLayers.length)
+  html+="<p class='note'>Nenhuma camada importada ainda.</p>";
+ else html+=importedLayers.map(function(layer){
+  return"<div class='listitem'><span class='dot' style='background:"+
+   layer.color+"'></span><span class='grow'><b>"+esc(layer.name)+"</b>"+
+   "<div class='sub'>"+layer.features.length+" desenhos · "+
+   esc(kindSummary(layer.features))+"</div>"+
+   "<label class='toggle mini'><input type='checkbox' data-layertoggle='"+
+   layer.id+"'"+(layer.visible!==false?" checked":"")+
+   "> Mostrar no mapa</label>"+
+   exportItemRow("layer",layer.id)+
+   "</span>"+
+   "<button class='iconbtn' data-layergo='"+layer.id+
+   "' aria-label='Ver no mapa'>◎</button>"+
+   "<button class='iconbtn red' data-layerdel='"+layer.id+
+   "' aria-label='Apagar camada'>✕</button></div>";
+ }).join("");
+ return html;
+}
+function bindCamadasImport(){
+ var btn=$("impbtn");
+ if(btn)btn.onclick=function(){$("importfile").click()};
+ document.querySelectorAll("[data-layertoggle]").forEach(function(input){
+  input.onchange=function(){
+   var layer=importedLayers.filter(function(l){
+    return l.id===input.dataset.layertoggle})[0];
+   if(!layer)return;
+   layer.visible=input.checked;
+   idbPut("layers",layer).catch(function(){});
+   renderImportedLayers();
+  };
+ });
+ document.querySelectorAll("[data-layergo]").forEach(function(b){
+  b.onclick=function(){
+   var layer=importedLayers.filter(function(l){
+    return l.id===b.dataset.layergo})[0];
+   if(layer)fitFeatures(layer.features);
+  };
+ });
+ document.querySelectorAll("[data-layerdel]").forEach(function(b){
+  b.onclick=function(){
+   var layer=importedLayers.filter(function(l){
+    return l.id===b.dataset.layerdel})[0];
+   if(!layer)return;
+   confirmModal("Apagar camada importada?",
+    "<b>"+esc(layer.name)+"</b> ("+layer.features.length+
+    " desenhos) sai do aparelho. Os talhões, pontos, trilhas e "+
+    "polígonos não são apagados.",
+    "Apagar camada",true).then(function(ok){
+    if(!ok)return;
+    idbDelete("layers",layer.id).then(function(){
+     importedLayers=importedLayers.filter(function(l){
+      return l.id!==layer.id});
+     renderImportedLayers();panelCamadas();
+     toast("Camada apagada.");
+    });
+   });
+  };
+ });
+ bindExportItems();
+}
+
+/* ---------- desenhar trilha e polígono (manual e pelo GPS) ---------- */
+function drawSummary(){
+ if(!drawState)return"";
+ var pts=drawState.pts;
+ if(drawState.kind==="track"){
+  return pts.length<2?
+   "Toque no mapa para marcar cada ponto da trilha.":
+   "Trilha: "+fmtDist(trackDistance(pts))+" · "+pts.length+" pontos";
+ }
+ var acc=drawState.kind==="gpspoly"?
+  (gpsPos?" · precisão GPS ±"+Math.round(gpsPos.acc)+" m":
+   " · buscando o GPS..."):"";
+ if(pts.length<3)
+  return(drawState.kind==="gpspoly"?
+   "Ande pelo contorno e toque em \"Marcar ponto aqui\" em cada canto.":
+   "Toque no mapa para marcar os cantos do polígono.")+
+   " ("+pts.length+" cantos)"+acc;
+ return"Área "+fmt(measureAreaHa(pts),2)+" ha · perímetro "+
+  fmtDist(trackDistance(pts.concat([pts[0]])))+" · "+pts.length+
+  " cantos"+acc;
+}
+function updateDrawBar(){
+ if(drawState)$("modemsg").textContent=drawSummary();
+}
+function redrawDraw(){
+ if(!drawLayer)return;
+ drawLayer.clearLayers();
+ if(!drawState)return;
+ var pts=drawState.pts,color=drawState.color;
+ if(pts.length>1){
+  L.polyline(pts,{color:color,weight:4.5,opacity:1}).addTo(drawLayer);
+  if(drawState.kind!=="track"&&pts.length>2){
+   L.polygon(pts,{color:color,weight:2,fillColor:color,
+    fillOpacity:.25}).addTo(drawLayer);
+   L.polyline([pts[pts.length-1],pts[0]],
+    {color:color,weight:3,dashArray:"7 7"}).addTo(drawLayer);
+  }
+ }
+ pts.forEach(function(p,i){
+  L.circleMarker(p,{radius:i===0?9:7,color:"#10211a",weight:2.5,
+   fillColor:i===0?"#ffffff":color,fillOpacity:1}).addTo(drawLayer);
+ });
+ updateDrawBar();
+}
+function addDrawPoint(lat,lng){
+ if(!drawState)return;
+ var last=drawState.pts[drawState.pts.length-1];
+ if(last&&haversine(last,[lat,lng])<1)return;
+ drawState.pts.push([lat,lng]);
+ redrawDraw();
+}
+function drawTap(latlng){
+ if(!drawState)return;
+ if(drawState.kind==="gpspoly"){
+  toast("Neste modo o canto vem do GPS: ande até o canto e toque em "+
+   "\"Marcar ponto aqui\".",4200);
+  return;
+ }
+ addDrawPoint(latlng.lat,latlng.lng);
+}
+function cleanupDraw(){
+ drawState=null;
+ if(drawTimer){clearInterval(drawTimer);drawTimer=null}
+ if(drawLayer)drawLayer.clearLayers();
+ setMode(null);
+}
+function cancelDraw(){
+ var was=drawState&&drawState.kind;
+ cleanupDraw();
+ toast(was==="track"?"Desenho da trilha cancelado.":
+  "Desenho do polígono cancelado.");
+}
+function startDraw(kind){
+ if(recording){toast("Pare a gravação da trilha antes de desenhar.");return}
+ closeSheet();
+ if(typeof geoMode!=="undefined"&&geoMode)exitGeoMap();
+ var color=kind==="track"?"#ffcf3f":
+  LAYER_COLORS[userPolygons.length%LAYER_COLORS.length];
+ drawState={kind:kind,pts:[],color:color};
+ var btns=[];
+ if(kind==="gpspoly"){
+  btns.push({label:"Marcar ponto aqui",cls:"pri",fn:markGpsCorner});
+  if(gpsWatch==null)toggleGPS(true);
+  followGPS=true;
+  if(gpsPos)map.setView([gpsPos.lat,gpsPos.lng],
+   Math.max(map.getZoom(),17));
+  drawTimer=setInterval(updateDrawBar,1000);
+ }
+ btns.push({label:"Desfazer",fn:function(){
+  if(drawState){drawState.pts.pop();redrawDraw()}}});
+ btns.push({label:kind==="track"?"Finalizar trilha":"Fechar polígono",
+  cls:kind==="gpspoly"?"sec":"pri",fn:finishDraw});
+ btns.push({label:"Cancelar",fn:cancelDraw});
+ setMode(kind,"",btns);
+ redrawDraw();
+}
+function markGpsCorner(){
+ if(!gpsPos){
+  if(gpsWatch==null)toggleGPS(true);
+  toast("Ainda buscando o GPS — espere sua posição aparecer.",4200);
+  return;
+ }
+ if(gpsPos.acc>30)
+  toast("Precisão fraca agora: ±"+Math.round(gpsPos.acc)+
+   " m. Se puder, espere melhorar antes de marcar.",4500);
+ addDrawPoint(gpsPos.lat,gpsPos.lng);
+ map.panTo([gpsPos.lat,gpsPos.lng]);
+}
+function finishDraw(){
+ if(!drawState)return;
+ var kind=drawState.kind,pts=drawState.pts.slice(),
+     color=drawState.color;
+ if(kind==="track"&&pts.length<2){
+  toast("Marque pelo menos 2 pontos da trilha.");return}
+ if(kind!=="track"&&pts.length<3){
+  toast("Marque pelo menos 3 cantos para fechar o polígono.");return}
+ cleanupDraw();
+ if(kind==="track"){
+  var dist=trackDistance(pts);
+  modal("<h3>Salvar trilha desenhada</h3>"+
+   "<p class='note'>Distância: <b>"+fmtDist(dist)+"</b> · "+
+   pts.length+" pontos</p>"+
+   "<label class='lbl'>Nome da trilha</label>"+
+   "<input type='text' id='drawname' value='Trilha desenhada "+
+   new Date().toLocaleDateString("pt-BR")+"'>"+
+   "<div class='rowbtns'><button class='bigbtn sec' id='drawcancel'>Descartar</button>"+
+   "<button class='bigbtn' id='drawsave'>Salvar trilha</button></div>");
+  $("drawcancel").onclick=function(){closeModal();toast("Trilha descartada.")};
+  $("drawsave").onclick=function(){
+   tracks.unshift({id:Date.now(),
+    name:$("drawname").value.trim()||"Trilha desenhada",
+    date:new Date().toISOString(),pts:pts,dist:dist,manual:true});
+   saveAll();renderTracks();closeModal();
+   toast("Trilha salva: "+fmtDist(dist)+".");
+   panelTrilha();
+  };
+ }else{
+  var area=measureAreaHa(pts),
+      perim=trackDistance(pts.concat([pts[0]])),
+      info=polygonTalhaoInfo(pts);
+  modal("<h3>Salvar polígono</h3>"+
+   "<p class='note'>Área: <b>"+fmt(area,2)+" ha</b> · perímetro: <b>"+
+   fmtDist(perim)+"</b><br>"+
+   (info.talhao?"Cai em <b>"+esc(info.talhao)+"</b> · "+esc(info.farm):
+    "Fora dos talhões conhecidos")+"<br>"+
+   (kind==="gpspoly"?"Marcado pelo GPS":"Desenhado no mapa")+"</p>"+
+   "<label class='lbl'>Nome do polígono</label>"+
+   "<input type='text' id='drawname' value='Polígono "+
+   new Date().toLocaleDateString("pt-BR")+"'>"+
+   "<div class='rowbtns'><button class='bigbtn sec' id='drawcancel'>Descartar</button>"+
+   "<button class='bigbtn' id='drawsave'>Salvar polígono</button></div>");
+  $("drawcancel").onclick=function(){
+   closeModal();toast("Polígono descartado.")};
+  $("drawsave").onclick=function(){
+   var poly={id:"pol-"+Date.now(),
+    name:$("drawname").value.trim()||"Polígono",
+    color:color,pts:pts,areaHa:area,perimM:perim,
+    method:kind==="gpspoly"?"gps":"manual",
+    talhao:info.talhao,farm:info.farm,
+    date:new Date().toISOString()};
+   idbPut("polygons",poly).then(function(){
+    userPolygons.unshift(poly);renderUserPolygons();closeModal();
+    toast("Polígono salvo: "+fmt(area,2)+" ha.",4500);
+    openUserPolygon(poly.id);
+   }).catch(function(err){
+    importError(new Error("não consegui guardar o polígono no aparelho ("+
+     (err&&err.message||err)+")"));
+   });
+  };
+ }
+}
+
+/* ---------- polígonos salvos: lista, ficha e edição ---------- */
+function panelPoligono(){
+ var html="<button class='bigbtn' id='polmanual'>Desenhar polígono no mapa</button>"+
+  "<button class='bigbtn sec' id='polgps'>Marcar polígono pelo GPS</button>"+
+  "<p class='note'>Desenhar: toque nos cantos sobre o satélite. "+
+  "Pelo GPS: ande pelo contorno e marque cada canto onde você está. "+
+  "A área em hectares aparece enquanto desenha.</p>"+
+  "<h3 style='margin:16px 0 4px'>Polígonos salvos ("+
+  userPolygons.length+")</h3>";
+ if(!userDataLoaded)html+="<p class='note'>Carregando polígonos guardados...</p>";
+ else if(!userPolygons.length)
+  html+="<p class='note'>Nenhum polígono ainda.</p>";
+ else html+=userPolygons.map(function(p){
+  return"<div class='listitem'><span class='dot' style='background:"+
+   p.color+"'></span><span class='grow'><b>"+esc(p.name)+"</b>"+
+   "<div class='sub'>"+fmt(p.areaHa,2)+" ha · perímetro "+
+   fmtDist(p.perimM)+" · "+(p.method==="gps"?"pelo GPS":"desenhado")+
+   (p.talhao?"<br>"+esc(p.talhao)+" · "+esc(p.farm):"")+"</div>"+
+   exportItemRow("polygon",p.id)+"</span>"+
+   "<button class='iconbtn' data-polgo='"+p.id+
+   "' aria-label='Ver no mapa'>◎</button>"+
+   "<button class='iconbtn red' data-poldel='"+p.id+
+   "' aria-label='Apagar polígono'>✕</button></div>";
+ }).join("");
+ openSheet("Polígonos",html,"poligono");
+ $("polmanual").onclick=function(){startDraw("poly")};
+ $("polgps").onclick=function(){startDraw("gpspoly")};
+ document.querySelectorAll("[data-polgo]").forEach(function(b){
+  b.onclick=function(){openUserPolygon(b.dataset.polgo,true)}});
+ document.querySelectorAll("[data-poldel]").forEach(function(b){
+  b.onclick=function(){deleteUserPolygon(b.dataset.poldel,
+   function(){panelPoligono()})}});
+ bindExportItems();
+}
+function findPolygon(id){
+ return userPolygons.filter(function(p){return p.id===id})[0]||null;
+}
+function openUserPolygon(id,fit){
+ var p=findPolygon(id);
+ if(!p)return;
+ if(fit){
+  if(typeof geoMode!=="undefined"&&geoMode)exitGeoMap();
+  map.fitBounds(L.latLngBounds(p.pts).pad(0.15));
+ }
+ var html="<div class='kv'><span>Área</span><b>"+fmt(p.areaHa,2)+
+  " ha</b></div>"+
+  "<div class='kv'><span>Perímetro</span><b>"+fmtDist(p.perimM)+
+  "</b></div>"+
+  "<div class='kv'><span>Cantos</span><b>"+p.pts.length+"</b></div>"+
+  "<div class='kv'><span>Como foi feito</span><b>"+
+  (p.method==="gps"?"Marcado pelo GPS":"Desenhado no mapa")+"</b></div>"+
+  (p.talhao?"<div class='kv'><span>Onde cai</span><b>"+esc(p.talhao)+
+   " · "+esc(p.farm)+"</b></div>":
+   "<div class='kv'><span>Onde cai</span><b>Fora dos talhões</b></div>")+
+  "<button class='bigbtn sec' id='polfit'>Ver no mapa</button>"+
+  "<button class='bigbtn sec' id='poledit'>Editar cantos</button>"+
+  "<h3 style='margin:16px 0 4px'>Baixar o polígono</h3>"+
+  exportItemRow("polygon",p.id)+
+  "<button class='bigbtn danger' id='poldel'>Apagar polígono</button>";
+ openSheet(p.name,html,"poligono");
+ $("polfit").onclick=function(){closeSheet();openUserPolygon(id,true);
+  closeSheet()};
+ $("poledit").onclick=function(){startEditPolygon(p)};
+ $("poldel").onclick=function(){
+  deleteUserPolygon(id,function(){panelPoligono()})};
+ bindExportItems();
+}
+function deleteUserPolygon(id,after){
+ var p=findPolygon(id);
+ if(!p)return;
+ confirmModal("Apagar polígono?",
+  "<b>"+esc(p.name)+"</b> · "+fmt(p.areaHa,2)+
+  " ha sai do aparelho. Talhões, pontos e trilhas não são apagados.",
+  "Apagar polígono",true).then(function(ok){
+  if(!ok)return;
+  idbDelete("polygons",id).then(function(){
+   userPolygons=userPolygons.filter(function(x){return x.id!==id});
+   renderUserPolygons();toast("Polígono apagado.");
+   if(after)after();
+  });
+ });
+}
+function startEditPolygon(p){
+ closeSheet();
+ if(typeof geoMode!=="undefined"&&geoMode)exitGeoMap();
+ editState={id:p.id,color:p.color,
+  pts:p.pts.map(function(pt){return[pt[0],pt[1]]}),selected:-1};
+ map.fitBounds(L.latLngBounds(editState.pts).pad(0.2));
+ setMode("editpoly","Arraste um canto para mover. Toque num canto e "+
+  "use \"Apagar canto\" para tirar.",[
+  {label:"Apagar canto",fn:function(){
+   if(!editState)return;
+   if(editState.selected<0){toast("Toque primeiro no canto que quer apagar.");return}
+   if(editState.pts.length<=3){toast("O polígono precisa de pelo menos 3 cantos.");return}
+   editState.pts.splice(editState.selected,1);
+   editState.selected=-1;redrawEdit();
+  }},
+  {label:"Salvar edição",cls:"pri",fn:saveEditPolygon},
+  {label:"Cancelar",fn:function(){
+   editState=null;
+   if(drawLayer)drawLayer.clearLayers();
+   setMode(null);renderUserPolygons();
+  }}]);
+ redrawEdit();
+}
+function redrawEdit(){
+ if(!drawLayer||!editState)return;
+ drawLayer.clearLayers();
+ var pts=editState.pts;
+ L.polygon(pts,{color:editState.color,weight:3.5,
+  fillColor:editState.color,fillOpacity:.25}).addTo(drawLayer);
+ pts.forEach(function(pt,i){
+  var marker=L.marker(pt,{draggable:true,icon:L.divIcon({
+   className:"",iconSize:null,
+   html:'<div class="vtx'+(i===editState.selected?" sel":"")+
+    '" style="border-color:'+editState.color+'"></div>'})})
+   .addTo(drawLayer);
+  marker.on("drag",function(){
+   var ll=marker.getLatLng();
+   editState.pts[i]=[ll.lat,ll.lng];
+   updateEditBar();
+  });
+  marker.on("dragend",function(){redrawEdit()});
+  marker.on("click",function(){
+   editState.selected=i;redrawEdit()});
+ });
+ updateEditBar();
+}
+function updateEditBar(){
+ if(!editState)return;
+ var pts=editState.pts;
+ $("modemsg").textContent="Editando · área "+fmt(measureAreaHa(pts),2)+
+  " ha · perímetro "+fmtDist(trackDistance(pts.concat([pts[0]])))+
+  " · "+pts.length+" cantos"+
+  (editState.selected>=0?" · canto "+(editState.selected+1)+" escolhido":"");
+}
+function saveEditPolygon(){
+ if(!editState)return;
+ var p=findPolygon(editState.id);
+ if(!p){editState=null;setMode(null);return}
+ p.pts=editState.pts;
+ p.areaHa=measureAreaHa(p.pts);
+ p.perimM=trackDistance(p.pts.concat([p.pts[0]]));
+ var info=polygonTalhaoInfo(p.pts);
+ p.talhao=info.talhao;p.farm=info.farm;
+ editState=null;
+ if(drawLayer)drawLayer.clearLayers();
+ setMode(null);
+ idbPut("polygons",p).then(function(){
+  renderUserPolygons();
+  toast("Polígono atualizado: "+fmt(p.areaHa,2)+" ha.");
+  openUserPolygon(p.id);
+ }).catch(function(err){
+  importError(new Error("não consegui guardar a edição ("+
+   (err&&err.message||err)+")"));
+ });
+}
+
+/* ---------- teste interno: gerar e reler KML/KMZ/shape ---------- */
+function geoSelfTest(){
+ try{
+  var ring=[[-40.3600,-18.1300],[-40.3580,-18.1300],
+   [-40.3580,-18.1285],[-40.3600,-18.1285],[-40.3600,-18.1300]];
+  var feat={name:"Teste",desc:"",props:{},color:"#ff5d8f",
+   geom:{type:"Polygon",coordinates:[ring]}};
+  var kml=buildKML("Teste",[feat],"#ff5d8f");
+  var back=parseKML(kml);
+  if(back.features.length!==1||
+     back.features[0].geom.type!=="Polygon")
+   throw new Error("KML não releu");
+  var kmz=zipStore([{name:"doc.kml",
+   data:new TextEncoder().encode(kml)}]);
+  var entries=unzipEntries(kmz.buffer.slice(kmz.byteOffset,
+   kmz.byteOffset+kmz.byteLength));
+  if(entries.length!==1||entries[0].name!=="doc.kml")
+   throw new Error("KMZ não releu");
+  var shapeZip=buildShapeZip("teste",[feat]);
+  var sentries=unzipEntries(shapeZip.buffer.slice(shapeZip.byteOffset,
+   shapeZip.byteOffset+shapeZip.byteLength));
+  var parsed=parseImportedEntries(sentries,"teste.zip");
+  if(parsed.features.length!==1||
+     parsed.features[0].name!=="Teste")
+   throw new Error("shape não releu");
+  var a1=geomMetrics(feat.geom).areaHa,
+      a2=geomMetrics(parsed.features[0].geom).areaHa;
+  if(Math.abs(a1-a2)>0.01)throw new Error("área do shape divergiu");
+  if(window.console)console.info(
+   "Teste interno OK: KML, KMZ e shape gerados e relidos · área "+
+   a1.toFixed(2)+" ha");
+  return true;
+ }catch(err){
+  if(window.console)console.warn("Teste interno falhou:",err.message);
+  return false;
+ }
+}
+
+/* ---------- início (depois do satélite pintar) ---------- */
+if(typeof L!=="undefined"&&typeof map!=="undefined"){
+ importedLayerGroup=L.layerGroup().addTo(map);
+ userPolyLayer=L.layerGroup().addTo(map);
+ drawLayer=L.layerGroup().addTo(map);
+ var importInput=$("importfile");
+ if(importInput)importInput.addEventListener("change",function(){
+  handleImportFiles(this.files);
+  this.value="";
+ });
+ setTimeout(loadUserData,1500);
+ setTimeout(geoSelfTest,4000);
+}
+
 /* ===== navegação e início ===== */
 document.querySelectorAll("#nav button").forEach(function(b){
  b.onclick=function(){
@@ -3580,6 +5372,7 @@ document.querySelectorAll("#nav button").forEach(function(b){
   else if(p==="ponto")panelPonto();
   else if(p==="medir")panelMedir();
   else if(p==="trilha")panelTrilha();
+  else if(p==="poligono")panelPoligono();
   else if(p==="offline")panelOffline();
  };
 });
