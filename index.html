@@ -984,7 +984,7 @@ function saveAll(){store("mfs_excluded",Object.keys(excluded));store("mfs_points
  store("mfs_tracks",tracks);store("mfs_settings",settings)}
 function talLabel(t){return (t.farm.code||0)+"-"+t.num+" · "+fmt(t.ha)+" ha"}
 function farmLabel(f){return f.name+" · cód. "+f.code+" · "+fmt(f.ha)+" ha"}
-/* Estilo do PDF/GeoPDF gerado: "areas" (padrão, número do talhão e
+/* Estilo do PDF gerado e da imagem do Mapa GeoPDF: "areas" (padrão, número do talhão e
    área em hectares em duas linhas, como na prancha de impressão) ou
    "numero" (só o número do talhão). Vale para a prancha PDF da fazenda
    e para a imagem do modo Mapa GeoPDF; o mapa na tela não muda. */
@@ -2428,9 +2428,9 @@ function panelOffline(){
   "3. Toque em <b>Adicionar à Tela de Início</b> e depois em <b>Adicionar</b>.<br>"+
   "4. Abra pelo ícone novo na tela inicial e toque em <b>Baixar território completo</b> aqui neste painel, ainda no Wi-Fi.<br>"+
   "5. Teste em <b>modo avião</b>: mapa, satélite, GPS, busca, pontos, trilhas e medições têm que abrir sem sinal. Se algo faltar, volte ao Wi-Fi e baixe de novo.</p>"+
-  "<h3 style='margin:18px 0 6px'>Reserva em GeoPDF</h3>"+
-  "<p class='note'>Na ficha de cada fazenda, o botão <b>PDF da fazenda</b> gera a prancha em GeoPDF (A3/A4 paisagem): mapa principal com satélite e número e área de cada talhão que couber sem encavalar, seta do norte, escala, mapa de localização com a fazenda em vermelho e caixa com código, área total, talhões e data. Na mesma ficha dá para trocar os rótulos para <b>só número</b>. "+
-  "Ele abre no <b>Avenza Maps</b> com GPS sobre o mapa, sem sinal, e também serve para imprimir.</p>"+
+  "<h3 style='margin:18px 0 6px'>PDF da fazenda</h3>"+
+  "<p class='note'>Na ficha de cada fazenda, o botão <b>PDF da fazenda</b> gera a prancha em PDF comum (A3/A4 paisagem, sem georreferência): mapa principal com satélite e número e área de cada talhão que couber sem encavalar, seta do norte, escala, mapa de localização com a fazenda em vermelho e caixa com código, área total, talhões e data. Na mesma ficha dá para trocar os rótulos para <b>só número</b>. "+
+  "Serve para imprimir e compartilhar.</p>"+
   "<button class='bigbtn sec' id='dlappfile'>Baixar arquivo único do app (reserva)</button>"+
   "<p class='note'>O arquivo único guarda o app com todos os talhões. Os recortes de satélite baixados ficam no navegador/aparelho onde foram baixados.</p>";
  openSheet("Mapa offline",html,"offline");
@@ -2529,7 +2529,7 @@ function downloadStandaloneApp(){
  toast("Arquivo do app gerado, com os 5.175 talhões dentro.");
 }
 
-/* ===== GeoPDF da fazenda (reserva) =====
+/* ===== PDF da fazenda (prancha comum, sem georreferência) =====
    Geração rápida: recortes primeiro do pacote offline (Cache Storage),
    zoom do mosaico pelo tamanho da fazenda (z17 pequena, z16/z15 maior),
    faltantes em paralelo com limite e queda para o recorte pai guardado,
@@ -3065,22 +3065,22 @@ async function generateFarmPDF(f){
    r.canvas.toBlob(res,"image/jpeg",0.85)});
   if(!jpegBlob)throw new Error("toBlob");
   var buf=await jpegBlob.arrayBuffer();
-  var pdf=buildGeoPDF(new Uint8Array(buf),r.W,r.H,r.geo,r.frame,
+  var pdf=buildFarmPDF(new Uint8Array(buf),r.W,r.H,
    r.pageWpt,r.pageHpt,f.name+" - cod. "+f.code);
   downloadBlob(new Blob([pdf],{type:"application/pdf"}),
    "FAZ-"+f.name.replace(/^FAZ\.\s*/,"").replace(/[^A-Za-z0-9]+/g,"-")+"-"+f.code+
-   "-GeoPDF"+(style==="numero"?"-so-numero":"")+".pdf");
+   (style==="numero"?"-so-numero":"")+".pdf");
   var secs=((Date.now()-t0)/1000).toFixed(1).replace(".",",");
   pdfProgress(1,"PDF pronto em "+secs+" s");
   setTimeout(function(){pdfProgress(null)},1400);
   toast("Prancha "+r.pageName+" de "+f.name+" gerada em "+secs+
    " s: satélite, número e área dos talhões, localização e escala. "+
-   "Abre no Avenza com GPS e serve para imprimir."+
+   "PDF comum, para imprimir e compartilhar."+
    (r.failed?" Atenção: "+r.failed+" recorte(s) ficaram sem satélite — baixe o pacote offline no Wi-Fi.":""),
    r.failed?6500:5200);
  }catch(err){
   pdfProgress(null);
-  toast("Falha ao montar o GeoPDF — confira o sinal ou baixe o pacote offline antes.",5200);
+  toast("Falha ao montar o PDF da fazenda — confira o sinal ou baixe o pacote offline antes.",5200);
  }finally{
   pdfBusy=false;
  }
@@ -3941,50 +3941,26 @@ function roundRect(ctx,x,y,w,h,r){
  ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);
  ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
 }
-function buildGeoPDF(jpeg,W,H,geo,frame,pageWpt,pageHpt,title){
- /* prancha A3/A4 paisagem: a imagem é a página inteira, mas o
-    Viewport/Measure/GPTS cobre só o retângulo do mapa principal —
-    a coluna lateral fica fora da área georreferenciada e o GPS cai
-    certo no Avenza e no próprio app. */
+function buildFarmPDF(jpeg,W,H,pageWpt,pageHpt,title){
+ /* PDF comum de prancha A3/A4 paisagem: a imagem é a página inteira,
+    sem georreferência (sem Viewport/Measure/GPTS). */
  var pw=pageWpt,ph=pageHpt;
- var fx=frame.x/W*pw,fw=frame.w/W*pw;
- var fTop=ph-frame.y/H*ph,fBot=ph-(frame.y+frame.h)/H*ph;
- function num(v){return (Math.round(v*100000)/100000).toString()}
- var pts=[[fx,fBot,geo.s,geo.w],[fx+fw,fBot,geo.s,geo.e],
-          [fx+fw,fTop,geo.n,geo.e],[fx,fTop,geo.n,geo.w]];
- var reg=pts.map(function(p){
-  return "["+num(p[0])+" "+num(p[1])+" "+num(p[2])+" "+num(p[3])+"]"}).join(" ");
- var bbox=num(fx)+" "+num(fBot)+" "+num(fx+fw)+" "+num(fTop);
- var wkt="GEOGCS[\"WGS 84\",DATUM[\"WGS_1984\",SPHEROID[\"WGS 84\",6378137,298.257223563]],"+
-  "PRIMEM[\"Greenwich\",0],UNIT[\"degree\",0.0174532925199433]]";
  function pdfStr(s){
   return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
    .replace(/[^\x20-\x7E]/g,"")
    .replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");}
  var objs=[];
- objs[1]="<< /Type /Catalog /Pages 2 0 R /LGIDict 7 0 R >>";
+ objs[1]="<< /Type /Catalog /Pages 2 0 R >>";
  objs[2]="<< /Type /Pages /Kids [3 0 R] /Count 1 >>";
  objs[3]="<< /Type /Page /Parent 2 0 R /MediaBox [0 0 "+pw+" "+ph+"] "+
-  "/Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R /VP [6 0 R] >>";
- objs[5]="stream\nq "+pw+" 0 0 "+ph+" 0 0 cm /Im1 Do Q\nendstream";
- objs[6]="<< /Type /Viewport /Name (Mapa) /BBox ["+bbox+"] "+
-  "/Measure << /Type /Measure /Subtype /GEO "+
-  "/Bounds [0 0 1 0 1 1 0 1] "+
-  "/GPTS ["+num(geo.s)+" "+num(geo.w)+" "+num(geo.s)+" "+num(geo.e)+" "+
-   num(geo.n)+" "+num(geo.e)+" "+num(geo.n)+" "+num(geo.w)+"] "+
-  "/LPTS [0 0 1 0 1 1 0 1] "+
-  "/GCS << /Type /GEOGCS /EPSG 4326 /WKT ("+wkt+") >> >> >>";
- objs[7]="<< /Type /LGIDict /Version (2.1) "+
-  "/Registration [<< /CTM [1 0 0 1 0 0] /Points ["+reg+"] >>] "+
-  "/Projection << /Type /Projection /ProjectionType /GEOGRAPHIC "+
-  "/Datum (WGE) /Description (WGS84) /CentralMeridian 0 >> "+
-  "/DisplayBBox ["+bbox+"] >>";
- objs[8]="<< /Title ("+pdfStr(title)+") /Creator (Mapas das Fazendas) >>";
+  "/Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>";
+ objs[5]="q "+pw+" 0 0 "+ph+" 0 0 cm /Im1 Do Q";
+ objs[6]="<< /Title ("+pdfStr(title)+") /Creator (Mapas das Fazendas) >>";
  var enc=new TextEncoder(),chunks=[],len=0,offsets={};
  function push(data){var b=typeof data==="string"?enc.encode(data):data;
   chunks.push(b);len+=b.length}
  push("%PDF-1.6\n%\xe2\xe3\xcf\xd3\n");
- for(var i=1;i<=8;i++){
+ for(var i=1;i<=6;i++){
   offsets[i]=len;
   if(i===4){
    push("4 0 obj\n<< /Type /XObject /Subtype /Image /Width "+W+" /Height "+H+
@@ -3992,14 +3968,15 @@ function buildGeoPDF(jpeg,W,H,geo,frame,pageWpt,pageHpt,title){
     jpeg.length+" >>\nstream\n");
    push(jpeg);push("\nendstream\nendobj\n");
   }else if(i===5){
-   push("5 0 obj\n<< /Length "+objs[5].length+" >>\n"+objs[5]+"\nendobj\n");
+   push("5 0 obj\n<< /Length "+objs[5].length+" >>\nstream\n"+objs[5]+
+    "\nendstream\nendobj\n");
   }else push(i+" 0 obj\n"+objs[i]+"\nendobj\n");
  }
  var xref=len;
- push("xref\n0 9\n0000000000 65535 f \n");
- for(var j=1;j<=8;j++)
+ push("xref\n0 7\n0000000000 65535 f \n");
+ for(var j=1;j<=6;j++)
   push(("0000000000"+offsets[j]).slice(-10)+" 00000 n \n");
- push("trailer\n<< /Size 9 /Root 1 0 R /Info 8 0 R >>\nstartxref\n"+xref+"\n%%EOF");
+ push("trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n"+xref+"\n%%EOF");
  var out=new Uint8Array(len),o=0;
  chunks.forEach(function(c){out.set(c,o);o+=c.length});
  return out;
