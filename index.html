@@ -866,6 +866,14 @@ label.lbl{display:block;color:#9db8a4;font-size:14px;margin:12px 0 2px}
 #modebar .msg{line-height:1.35}
 .exp-row{margin:6px 0 2px}
 .exp-row .bigbtn{min-height:46px;font-size:13.5px;padding:8px 4px;margin:0}
+.filename{word-break:break-all}
+.pdfview{width:100%;height:55vh;border:0;border-radius:12px;background:#fff;margin:6px 0}
+.fileitem{padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.07);font-size:15px}
+.fileitem .sub{color:#9db8a4;font-size:13px;margin-top:2px}
+.filebtns{display:flex;gap:8px;margin-top:8px}
+.filebtns button{flex:1;min-height:46px;border:none;border-radius:12px;background:#1c3826;
+ color:#eafff1;font-size:15px;font-weight:700;padding:8px 4px}
+.filebtns button.red{background:#5a1f1f;color:#ffd7d7}
 .toggle.mini{min-height:44px;font-size:15px;padding:2px 0}
 .swatches{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 4px}
 .swatch{width:46px;height:46px;border-radius:14px;border:3px solid transparent}
@@ -998,7 +1006,9 @@ function pdfStyleSegHTML(){
   "</div>"+
   "<p class='note'>Número e área: número do talhão em cima e área em "+
   "hectares embaixo, só onde couber sem encavalar. O PDF sai em prancha "+
-  "A3/A4 paisagem com satélite, mapa de localização e escala.</p>";
+  "A3/A4 paisagem com satélite, mapa de localização e escala. Ao terminar "+
+  "de gerar, abre a tela <b>PDF pronto</b> para abrir, compartilhar ou "+
+  "salvar em Arquivos — e o PDF fica guardado aqui no app.</p>";
 }
 function bindPdfStyleSeg(){
  document.querySelectorAll("[data-pdfstyle]").forEach(function(b){
@@ -1525,6 +1535,8 @@ function openFarm(f){
   "<div class='rowbtns'><button class='bigbtn sec' id='fver'>Ver no mapa</button>"+
   "<button class='bigbtn sec' id='fpdf'>PDF da fazenda</button></div>"+
   "<button class='bigbtn sec' id='fdown'>Baixar satélite da fazenda</button>"+
+  "<h3 style='margin:16px 0 4px'>PDFs gerados desta fazenda</h3>"+
+  "<div id='farmpdfs'><p class='note'>Carregando...</p></div>"+
   "<h3 style='margin:16px 0 4px'>Baixar os talhões da fazenda</h3>"+
   exportItemRow("farm",f.i)+
   "<p class='note'>Um arquivo só, com um desenho para cada um dos "+
@@ -1539,6 +1551,7 @@ function openFarm(f){
  $("fgeo").onclick=function(){openGeoFarmMap(f)};
  $("fver").onclick=function(){closeSheet();flyFarm(f)};
  $("fpdf").onclick=function(){generateFarmPDF(f)};
+ fillPdfList("farmpdfs",f.key);
  $("fdown").onclick=function(){startDownload([f.key])};
  $("fdel").onclick=function(){excludeFarm(f)};
  bindExportItems();
@@ -1948,6 +1961,206 @@ function downloadBlob(blob,name){
  document.body.appendChild(a);a.click();
  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},800);
 }
+
+/* ===== entrega de arquivos: PDF, KML, KMZ, shape =====
+   No iPhone o download silencioso some: o Safari não mostra onde o arquivo
+   foi parar. Todo arquivo gerado é entregue numa tela "pronto", com o nome
+   do arquivo e botões grandes — abrir (PDF), compartilhar e salvar em
+   Arquivos pela folha de compartilhamento do aparelho. Sem folha de
+   compartilhamento, baixa do jeito comum e avisa que foi para a pasta
+   Downloads do navegador. */
+function isIOSDevice(){return /iPhone|iPad|iPod/.test(navigator.userAgent)||
+ (navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)}
+function fileShareable(blob,name){
+ if(!navigator.canShare||!window.File)return false;
+ try{return navigator.canShare({files:[new File([blob],name,
+  {type:blob.type||"application/octet-stream"})]})}catch(e){return false}
+}
+function shareFile(blob,name,silentFail){
+ if(fileShareable(blob,name)){
+  var file=new File([blob],name,{type:blob.type||"application/octet-stream"});
+  navigator.share({files:[file],title:name}).catch(function(err){
+   if(silentFail||(err&&err.name==="AbortError"))return;
+   downloadBlob(blob,name);
+   toast("Não abriu o compartilhar — baixei "+name+
+    ". Procure na pasta Downloads do navegador.",6500);
+  });
+ }else{
+  downloadBlob(blob,name);
+  toast("Baixado: "+name+" — procure na pasta Downloads do navegador.",6500);
+ }
+}
+function fileActionButtonsHtml(blob,name,canOpen,openLabel){
+ var shareable=fileShareable(blob,name);
+ return (canOpen?"<button class='bigbtn' id='fr-open'>"+
+   esc(openLabel||"Abrir")+"</button>":"")+
+  (shareable?
+   "<button class='bigbtn"+(canOpen?" sec":"")+"' id='fr-share'>Compartilhar</button>"+
+   "<button class='bigbtn sec' id='fr-save'>Salvar em Arquivos</button>"+
+   "<p class='note'>Para guardar no aparelho: <b>Salvar em Arquivos</b> → "+
+   "na folha que abrir, toque em <b>Salvar em Arquivos</b>. "+
+   "Para mandar para alguém: <b>Compartilhar</b> → WhatsApp, e-mail etc.</p>"
+  :"<button class='bigbtn"+(canOpen?" sec":"")+"' id='fr-download'>Baixar arquivo</button>"+
+   "<p class='note'>Este navegador não abre a folha de compartilhamento: "+
+   "o arquivo vai para a <b>pasta Downloads</b> do navegador.</p>");
+}
+function bindFileActions(blob,name){
+ if($("fr-open"))$("fr-open").onclick=function(){openFileViewer(blob,name)};
+ if($("fr-share"))$("fr-share").onclick=function(){shareFile(blob,name)};
+ if($("fr-save"))$("fr-save").onclick=function(){shareFile(blob,name)};
+ if($("fr-download"))$("fr-download").onclick=function(){shareFile(blob,name)};
+ if($("fr-close"))$("fr-close").onclick=closeModal;
+}
+function showFileReady(o){
+ modal("<h3>"+esc(o.title||"Arquivo pronto")+"</h3>"+
+  "<p class='note'><b class='filename'>"+esc(o.name)+"</b>"+
+  (o.subtitle?"<br>"+esc(o.subtitle):"")+
+  "<br>"+fmtSize(o.blob.size)+"</p>"+
+  (o.note?"<p class='note'>"+o.note+"</p>":"")+
+  fileActionButtonsHtml(o.blob,o.name,o.canOpen,o.openLabel)+
+  "<button class='bigbtn sec' id='fr-close'>Fechar</button>");
+ bindFileActions(o.blob,o.name);
+ /* KML/KMZ/shape nascem do toque no botão: no iPhone a folha de
+    compartilhamento já abre de uma vez, com esta tela atrás mostrando o
+    nome do arquivo para quando ela fechar. O PDF demora para gerar e o
+    toque já "esfriou", então ele espera o toque em Compartilhar ou
+    Salvar em Arquivos nesta tela. */
+ if(o.autoShare&&isIOSDevice()&&fileShareable(o.blob,o.name))
+  shareFile(o.blob,o.name,true);
+}
+var fileViewerUrl=null;
+function openFileViewer(blob,name){
+ if(fileViewerUrl)URL.revokeObjectURL(fileViewerUrl);
+ fileViewerUrl=URL.createObjectURL(blob);
+ modal("<h3 class='filename' style='font-size:17px'>"+esc(name)+"</h3>"+
+  "<iframe class='pdfview' src='"+fileViewerUrl+"' title='"+esc(name)+"'></iframe>"+
+  fileActionButtonsHtml(blob,name,false)+
+  "<button class='bigbtn sec' id='fr-close'>Fechar</button>");
+ bindFileActions(blob,name);
+}
+function deliverFile(blob,name,subtitle){
+ showFileReady({blob:blob,name:name,title:"Arquivo pronto",
+  subtitle:subtitle||"",autoShare:true});
+}
+
+/* PDFs gerados guardados no aparelho (IndexedDB): mesmo fechando a folha
+   de compartilhamento sem salvar, o PDF continua achável no app — na lista
+   "PDFs gerados" do painel Offline e na ficha da fazenda. */
+var pdfDBP=null;
+function pdfDB(){
+ if(!window.indexedDB)return Promise.reject(new Error("sem IndexedDB"));
+ if(!pdfDBP)pdfDBP=new Promise(function(res,rej){
+  var req=indexedDB.open("mfs-pdfs",1);
+  req.onupgradeneeded=function(){
+   req.result.createObjectStore("meta",{keyPath:"id"});
+   req.result.createObjectStore("files",{keyPath:"id"});
+  };
+  req.onsuccess=function(){res(req.result)};
+  req.onerror=function(){rej(req.error)};
+ });
+ return pdfDBP;
+}
+function pdfSave(meta,blob){
+ return pdfDB().then(function(db){return new Promise(function(res,rej){
+  var tx=db.transaction(["meta","files"],"readwrite");
+  tx.objectStore("meta").put(meta);
+  tx.objectStore("files").put({id:meta.id,blob:blob});
+  tx.oncomplete=function(){res()};
+  tx.onerror=function(){rej(tx.error)};
+ })}).then(function(){return pdfPrune()});
+}
+function pdfListMeta(){
+ return pdfDB().then(function(db){return new Promise(function(res,rej){
+  var req=db.transaction("meta","readonly").objectStore("meta").getAll();
+  req.onsuccess=function(){res((req.result||[]).sort(function(a,b){
+   return String(b.date).localeCompare(String(a.date))}))};
+  req.onerror=function(){rej(req.error)};
+ })});
+}
+function pdfPrune(){ /* guarda os 30 PDFs mais recentes */
+ return pdfListMeta().then(function(list){
+  return Promise.all(list.slice(30).map(function(m){
+   return pdfDelete(m.id)}));
+ }).catch(function(){});
+}
+function pdfGet(id){
+ return pdfDB().then(function(db){return new Promise(function(res,rej){
+  var tx=db.transaction(["meta","files"],"readonly"),out={};
+  var r1=tx.objectStore("meta").get(id);
+  r1.onsuccess=function(){out.meta=r1.result};
+  var r2=tx.objectStore("files").get(id);
+  r2.onsuccess=function(){out.blob=r2.result?r2.result.blob:null};
+  tx.oncomplete=function(){res(out.meta&&out.blob?out:null)};
+  tx.onerror=function(){rej(tx.error)};
+ })});
+}
+function pdfDelete(id){
+ return pdfDB().then(function(db){return new Promise(function(res,rej){
+  var tx=db.transaction(["meta","files"],"readwrite");
+  tx.objectStore("meta").delete(id);
+  tx.objectStore("files").delete(id);
+  tx.oncomplete=function(){res()};
+  tx.onerror=function(){rej(tx.error)};
+ })});
+}
+function fillPdfList(boxId,farmKey){
+ var box=$(boxId);if(!box)return;
+ pdfListMeta().then(function(list){
+  if(farmKey)list=list.filter(function(m){return m.farmKey===farmKey});
+  box=$(boxId);if(!box)return;
+  if(!list.length){
+   box.innerHTML="<p class='note'>"+(farmKey?
+    "Nenhum PDF gerado desta fazenda ainda — toque em <b>PDF da fazenda</b> acima.":
+    "Nenhum PDF gerado ainda. Abra a ficha de uma fazenda e toque em "+
+    "<b>PDF da fazenda</b>; ele fica guardado aqui.")+"</p>";
+   return;
+  }
+  box.innerHTML=list.map(function(m){
+   return "<div class='fileitem'><b class='filename'>"+esc(m.name)+"</b>"+
+    "<div class='sub'>"+esc(m.farm)+" · cód. "+esc(m.code)+" · "+
+    new Date(m.date).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",
+     year:"numeric",hour:"2-digit",minute:"2-digit"})+
+    " · "+fmtSize(m.size)+"</div>"+
+    "<div class='filebtns'>"+
+    "<button data-pdfopen='"+esc(m.id)+"'>Abrir</button>"+
+    "<button data-pdfshare='"+esc(m.id)+"'>Compartilhar</button>"+
+    "<button class='red' data-pdfdel='"+esc(m.id)+"'>Apagar</button>"+
+    "</div></div>";
+  }).join("");
+  box.querySelectorAll("[data-pdfopen]").forEach(function(b){
+   b.onclick=function(){
+    pdfGet(b.dataset.pdfopen).then(function(rec){
+     if(!rec){toast("PDF não encontrado no aparelho.");
+      fillPdfList(boxId,farmKey);return}
+     openFileViewer(rec.blob,rec.meta.name);
+    }).catch(function(){toast("Não consegui abrir o PDF guardado.")});
+   }});
+  box.querySelectorAll("[data-pdfshare]").forEach(function(b){
+   b.onclick=function(){
+    pdfGet(b.dataset.pdfshare).then(function(rec){
+     if(!rec){toast("PDF não encontrado no aparelho.");
+      fillPdfList(boxId,farmKey);return}
+     shareFile(rec.blob,rec.meta.name);
+    }).catch(function(){toast("Não consegui pegar o PDF guardado.")});
+   }});
+  box.querySelectorAll("[data-pdfdel]").forEach(function(b){
+   b.onclick=function(){
+    var id=b.dataset.pdfdel;
+    confirmModal("Apagar PDF guardado?",
+     "Este PDF sai do aparelho. Dá para gerar de novo na ficha da fazenda.",
+     "Apagar PDF",true).then(function(ok){
+     if(!ok)return;
+     pdfDelete(id).then(function(){
+      toast("PDF apagado.");fillPdfList(boxId,farmKey);
+     }).catch(function(){toast("Não consegui apagar o PDF.")});
+    });
+   }});
+ }).catch(function(){
+  if($(boxId))$(boxId).innerHTML=
+   "<p class='note'>Este navegador não guarda PDFs no aparelho.</p>";
+ });
+}
+
 function exportButtonsHtml(){
  return "<h3 style='margin:18px 0 4px'>Exportar pontos e trilhas</h3>"+
  "<div class='rowbtns'><button class='bigbtn sec' data-exp='kml'>KML</button>"+
@@ -1984,8 +2197,9 @@ function exportData(kind){
    points.map(function(p){return [p.name,p.type,p.talhao,p.farm,p.lat,p.lng,p.date,p.note]
     .map(function(v){return '"'+String(v==null?"":v).replace(/"/g,'""')+'"'}).join(";")}).join("\n");
  }
- downloadBlob(new Blob([content],{type:mime}),"pontos-trilhas-"+stamp+"."+kind);
- toast("Arquivo "+kind.toUpperCase()+" gerado.");
+ deliverFile(new Blob([content],{type:mime}),
+  "pontos-trilhas-"+stamp+"."+kind,
+  "Pontos e trilhas em "+kind.toUpperCase());
 }
 
 /* ===== pacote offline de satélite ===== */
@@ -2421,6 +2635,13 @@ function panelOffline(){
   "<p class='note'>Na ficha de cada fazenda, o botão <b>Mapa GeoPDF</b> mostra o mapa como <b>uma imagem única</b> com satélite, limites e rótulos — guardada no aparelho, ela <b>abre na hora</b> e o GPS aparece por cima, mesmo sem sinal. Aqui você também importa um GeoPDF do aparelho — inclusive o <b>PDF único com todas as fazendas</b>: sobe o arquivo inteiro de uma vez (visão geral + setores + índice), ele fica guardado como um mapa só e você escolhe a página ou abre direto na <b>página do seu GPS</b>.</p>"+
   "<button class='bigbtn' id='geoimport'>Importar GeoPDF do aparelho (1 ou várias páginas)</button>"+
   "<h3 style='margin:18px 0 4px'>Mapas guardados</h3><div id='savedmaps'><p class='note'>Carregando...</p></div>";
+ html+="<h3 style='margin:22px 0 6px'>PDFs gerados</h3>"+
+  "<p class='note'>Todo PDF de fazenda gerado fica <b>guardado aqui no app</b>, "+
+  "mesmo se você fechar a folha de compartilhamento sem salvar. Toque em "+
+  "<b>Abrir</b> para ver, ou em <b>Compartilhar</b> e depois "+
+  "<b>Salvar em Arquivos</b> para guardar no aparelho ou mandar no WhatsApp. "+
+  "O app guarda os 30 PDFs mais recentes.</p>"+
+  "<div id='pdflist'><p class='note'>Carregando...</p></div>";
  html+="<h3 style='margin:22px 0 6px'>Instalar no iPhone pelo Safari</h3>"+
   "<p class='note'>Esta é a versão do Safari: os nomes das fazendas vêm <b>sem nomes de pessoas</b>, só nome da fazenda, código, área e talhões no formato 9482-8. Ela funciona <b>offline</b> depois de baixar o pacote no Wi-Fi.</p>"+
   "<p class='note'>1. Abra esta página no <b>Safari</b> do iPhone, ainda no Wi-Fi.<br>"+
@@ -2430,7 +2651,11 @@ function panelOffline(){
   "5. Teste em <b>modo avião</b>: mapa, satélite, GPS, busca, pontos, trilhas e medições têm que abrir sem sinal. Se algo faltar, volte ao Wi-Fi e baixe de novo.</p>"+
   "<h3 style='margin:18px 0 6px'>PDF da fazenda</h3>"+
   "<p class='note'>Na ficha de cada fazenda, o botão <b>PDF da fazenda</b> gera a prancha em PDF comum (A3/A4 paisagem, sem georreferência): mapa principal com satélite e número e área de cada talhão que couber sem encavalar, seta do norte, escala, mapa de localização com a fazenda em vermelho e caixa com código, área total, talhões e data. Na mesma ficha dá para trocar os rótulos para <b>só número</b>. "+
-  "Serve para imprimir e compartilhar.</p>"+
+  "Ao terminar, abre a tela <b>PDF pronto</b> com <b>Abrir PDF</b>, "+
+  "<b>Compartilhar</b> e <b>Salvar em Arquivos</b>, e o PDF fica guardado em "+
+  "<b>PDFs gerados</b> aqui neste painel. Para guardar no aparelho: "+
+  "<b>Salvar em Arquivos</b> → na folha que abrir, toque em "+
+  "<b>Salvar em Arquivos</b>.</p>"+
   "<button class='bigbtn sec' id='dlappfile'>Baixar arquivo único do app (reserva)</button>"+
   "<p class='note'>O arquivo único guarda o app com todos os talhões. Os recortes de satélite baixados ficam no navegador/aparelho onde foram baixados.</p>";
  openSheet("Mapa offline",html,"offline");
@@ -2475,6 +2700,7 @@ function panelOffline(){
  $("dlappfile").onclick=downloadStandaloneApp;
  $("geoimport").onclick=function(){$("geofile").click()};
  fillSavedMaps();
+ fillPdfList("pdflist");
 }
 function refreshOfflineStatus(){
  if(window.caches){
@@ -2525,8 +2751,9 @@ function downloadStandaloneApp(){
  var clone=document.documentElement.cloneNode(true);
  clone.querySelectorAll(".leaflet-pane,.leaflet-control-container").forEach(function(el){el.remove()});
  var html="<!doctype html>\n"+clone.outerHTML;
- downloadBlob(new Blob([html],{type:"text/html"}),"mapas-das-fazendas-safari.html");
- toast("Arquivo do app gerado, com os 5.175 talhões dentro.");
+ deliverFile(new Blob([html],{type:"text/html"}),
+  "mapas-das-fazendas-safari.html",
+  "Arquivo único do app, com os 5.175 talhões dentro");
 }
 
 /* ===== PDF da fazenda (prancha comum, sem georreferência) =====
@@ -3067,17 +3294,33 @@ async function generateFarmPDF(f){
   var buf=await jpegBlob.arrayBuffer();
   var pdf=buildFarmPDF(new Uint8Array(buf),r.W,r.H,
    r.pageWpt,r.pageHpt,f.name+" - cod. "+f.code);
-  downloadBlob(new Blob([pdf],{type:"application/pdf"}),
-   "FAZ-"+f.name.replace(/^FAZ\.\s*/,"").replace(/[^A-Za-z0-9]+/g,"-")+"-"+f.code+
-   (style==="numero"?"-so-numero":"")+".pdf");
+  var pdfBlob=new Blob([pdf],{type:"application/pdf"});
+  var pdfName="FAZ-"+f.name.replace(/^FAZ\.\s*/,"").replace(/[^A-Za-z0-9]+/g,"-")+"-"+f.code+
+   (style==="numero"?"-so-numero":"")+".pdf";
   var secs=((Date.now()-t0)/1000).toFixed(1).replace(".",",");
+  pdfProgress(0.99,"Guardando o PDF no app...");
+  var saved=true;
+  try{
+   await pdfSave({id:"pdf:"+Date.now(),name:pdfName,farm:f.name,code:f.code,
+    farmKey:f.key,date:new Date().toISOString(),size:pdfBlob.size,
+    page:r.pageName,style:style},pdfBlob);
+  }catch(e){saved=false}
   pdfProgress(1,"PDF pronto em "+secs+" s");
-  setTimeout(function(){pdfProgress(null)},1400);
-  toast("Prancha "+r.pageName+" de "+f.name+" gerada em "+secs+
-   " s: satélite, número e área dos talhões, localização e escala. "+
-   "PDF comum, para imprimir e compartilhar."+
-   (r.failed?" Atenção: "+r.failed+" recorte(s) ficaram sem satélite — baixe o pacote offline no Wi-Fi.":""),
-   r.failed?6500:5200);
+  setTimeout(function(){pdfProgress(null)},900);
+  showFileReady({blob:pdfBlob,name:pdfName,title:"PDF pronto",
+   subtitle:f.name+" · cód. "+f.code+" · prancha "+r.pageName+
+    " · gerado em "+secs+" s",
+   canOpen:true,openLabel:"Abrir PDF",
+   note:(saved?
+    "O PDF ficou <b>guardado aqui no app</b>, em <b>Offline → PDFs gerados</b> "+
+    "e na ficha da fazenda — mesmo se você fechar esta tela sem salvar, "+
+    "ele continua lá.":
+    "Não consegui guardar o PDF dentro do app neste navegador: "+
+    "salve ou compartilhe agora para não perder.")+
+    (r.failed?"<br><b>Atenção:</b> "+r.failed+" recorte(s) ficaram sem "+
+     "satélite — baixe o pacote offline no Wi-Fi e gere de novo.":"")});
+  if($("farmpdfs"))fillPdfList("farmpdfs",f.key);
+  if($("pdflist"))fillPdfList("pdflist");
  }catch(err){
   pdfProgress(null);
   toast("Falha ao montar o PDF da fazenda — confira o sinal ou baixe o pacote offline antes.",5200);
@@ -5116,40 +5359,27 @@ function bindExportItems(){
   };
  });
 }
-function deliverFile(blob,name){
- var isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
- if(isIOS&&navigator.canShare&&window.File){
-  try{
-   var file=new File([blob],name,{type:blob.type});
-   if(navigator.canShare({files:[file]})){
-    navigator.share({files:[file],title:name}).catch(function(err){
-     if(err&&err.name!=="AbortError")downloadBlob(blob,name)});
-    return;
-   }
-  }catch(e){}
- }
- downloadBlob(blob,name);
-}
+/* deliverFile fica junto da entrega de arquivos, perto de downloadBlob */
 function exportFeatures(docName,features,color,format){
  try{
   var base=slugFileName(docName);
   if(format==="kml"){
    var kml=buildKML(docName,features,color);
    deliverFile(new Blob([kml],
-    {type:"application/vnd.google-earth.kml+xml"}),base+".kml");
-   toast("KML gerado: "+base+".kml");
+    {type:"application/vnd.google-earth.kml+xml"}),base+".kml",
+    "KML para abrir no Google Earth ou no QGIS");
   }else if(format==="kmz"){
    var kml2=buildKML(docName,features,color);
    var zip=zipStore([{name:"doc.kml",
     data:new TextEncoder().encode(kml2)}]);
    deliverFile(new Blob([zip],
-    {type:"application/vnd.google-earth.kmz"}),base+".kmz");
-   toast("KMZ gerado: "+base+".kmz");
+    {type:"application/vnd.google-earth.kmz"}),base+".kmz",
+    "KMZ para abrir no Google Earth ou no QGIS");
   }else if(format==="shape"){
    var zip2=buildShapeZip(base,features);
    deliverFile(new Blob([zip2],{type:"application/zip"}),
-    base+"-shape.zip");
-   toast("Shape gerado: "+base+"-shape.zip (.shp, .shx, .dbf, .prj)");
+    base+"-shape.zip",
+    "Shape em ZIP (.shp, .shx, .dbf e .prj) para abrir no QGIS");
   }
  }catch(err){
   toast("Não consegui gerar o arquivo: "+err.message,6000);
