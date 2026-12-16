@@ -800,6 +800,20 @@ label.lbl{display:block;color:#9db8a4;font-size:14px;margin:12px 0 2px}
 .chip button{background:#2fbf71;border:none;border-radius:50%;width:32px;height:32px;font-size:16px;color:#05240f}
 .kv{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:15px}
 .kv span:first-child{color:#9db8a4}
+.terrbox{background:#0d2417;border:1.5px solid #2fbf71;border-radius:18px;padding:14px;margin:14px 0 4px}
+.terrbox h3{margin:0 0 6px;font-size:18px}
+.terrbox .kv{border-bottom:none;padding:4px 0}
+.note.warn{color:#ffd7a8}
+.optgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.optcard{background:#0a1f13;border:1.5px solid #2a4a35;border-radius:16px;padding:12px;display:flex;flex-direction:column}
+.optcard.max{border-color:#2fbf71}
+.optcard h4{margin:0 0 6px;font-size:16px;line-height:1.3}
+.optcard p{margin:0 0 8px;font-size:13.5px;line-height:1.45;color:#b9d2bf}
+.optcard p b{color:#fff}
+.optcard .optstate{margin-top:auto;padding-top:8px;border-top:1px solid rgba(255,255,255,.08);font-size:13.5px;color:#b9d2bf}
+.optcard .optstate b{color:#3ddc84}
+.optcard .bigbtn{font-size:15px;min-height:52px;padding:10px 8px;margin:8px 0 0}
+.optcard .bigbtn.danger{min-height:44px;font-size:13.5px}
 /* labels */
 .farmlabel{background:rgba(8,20,12,.88);color:#fff;border:2.5px solid #fff;border-radius:10px;
  padding:4px 9px;font-size:13px;font-weight:700;text-align:center;line-height:1.25;white-space:nowrap;
@@ -1787,14 +1801,16 @@ function talhaoIntersectsRect(t,r){
  }
  return false;
 }
-function computeTiles(farmKeys){
+function computeTiles(farmKeys,opts){
+ opts=opts||{};
  var sel=farmKeys?{}:null;
  if(sel)farmKeys.forEach(function(k){sel[k]=1});
  var set={},list=[];
- for(var z=9;z<=17;z++){
+ var zmin=opts.zmin==null?9:opts.zmin,zmax=opts.zmax==null?17:opts.zmax;
+ for(var z=zmin;z<=zmax;z++){
   for(var i=0;i<TALHOES.length;i++){var t=TALHOES[i];
    if(sel&&!sel[t.farm.key])continue;
-   if(!sel&&excluded[t.farm.key])continue;
+   if(!sel&&!opts.ignoreExcluded&&excluded[t.farm.key])continue;
    var mLat=200/110540,mLng=200/(111320*Math.cos(t.cen[0]*Math.PI/180));
    var x0=lng2tileX(t.bbox[0]-mLng,z),x1=lng2tileX(t.bbox[2]+mLng,z);
    var y0=lat2tileY(t.bbox[3]+mLat,z),y1=lat2tileY(t.bbox[1]-mLat,z);
@@ -1808,74 +1824,325 @@ function computeTiles(farmKeys){
  }
  return list;
 }
-var dl={running:false,paused:false,cancelled:false,tiles:[],idx:0,done:0,errors:0,skipped:0,label:""};
+/* Território completo: retângulo que engloba TODOS os talhões (bbox dos
+   dados). A grade de recortes já passa um pouco das bordas do retângulo,
+   então o satélite fica contínuo em todo ele, inclusive entre as fazendas,
+   nas estradas e nas áreas sem talhão. Zoom 9 a 16 no retângulo inteiro;
+   na opção completa, zoom 17 só sobre os talhões, com margem de 200 m. */
+var TERRITORY_BBOX=[-40.54661360194401,-18.64136032726683,-39.76798480555419,-17.848590365];
+function territoryRectCount(){
+ var total=0,per={};
+ for(var z=9;z<=16;z++){
+  var nx=lng2tileX(TERRITORY_BBOX[2],z)-lng2tileX(TERRITORY_BBOX[0],z)+1;
+  var ny=lat2tileY(TERRITORY_BBOX[1],z)-lat2tileY(TERRITORY_BBOX[3],z)+1;
+  per[z]=nx*ny;total+=nx*ny;
+ }
+ return {total:total,per:per};
+}
+var territoryTilesCache={};
+function computeTerritoryTiles(variant){
+ if(territoryTilesCache[variant])return territoryTilesCache[variant];
+ var list=[];
+ for(var z=9;z<=16;z++){
+  var x0=lng2tileX(TERRITORY_BBOX[0],z),x1=lng2tileX(TERRITORY_BBOX[2],z);
+  var y0=lat2tileY(TERRITORY_BBOX[3],z),y1=lat2tileY(TERRITORY_BBOX[1],z);
+  for(var x=x0;x<=x1;x++)for(var y=y0;y<=y1;y++)list.push([z,x,y]);
+ }
+ if(variant==="full")
+  list=list.concat(computeTiles(null,{zmin:17,zmax:17,ignoreExcluded:true}));
+ territoryTilesCache[variant]=list;
+ return list;
+}
+var dl={running:false,paused:false,cancelled:false,tiles:[],idx:0,done:0,
+ errors:0,skipped:0,empty:0,bytes:0,quota:false,label:"",kind:"",variant:"",_saved:0};
 function dlEstimateMB(n){return Math.round(n*20/1024)}
-function startDownload(farmKeys){
+/* estado próprio de cada opção: {light:{...},full:{...}} (migra o formato antigo) */
+function territoryMetas(){
+ var m=store("mfs_territory_meta");
+ if(!m)return {};
+ if(m.variant){var o={};o[m.variant]=m;return o}
+ return m;
+}
+function persistTerritoryMeta(status){
+ if(dl.kind!=="territory")return;
+ var metas=territoryMetas();
+ metas[dl.variant]={variant:dl.variant,status:status,
+  total:dl.tiles.length,done:dl.done,errors:dl.errors,empty:dl.empty,
+  bytes:dl.bytes,date:new Date().toISOString()};
+ /* o detalhe máximo contém o território completo: se ele completou,
+    a opção leve também está completa no aparelho */
+ if(status==="completo"&&dl.variant==="full"){
+  var rect=territoryRectCount().total;
+  metas.light={variant:"light",status:"completo",total:rect,done:rect,
+   errors:0,empty:0,bytes:0,date:new Date().toISOString()};
+ }
+ store("mfs_territory_meta",metas);
+}
+function territoryVariantName(variant){
+ return variant==="full"?"Território completo com detalhe máximo":"Território completo";
+}
+/* quantos recortes ainda faltam baixar de verdade, aproveitando o que já
+   está guardado (ex.: já tem a opção leve e escolhe o detalhe máximo:
+   falta só o zoom 17 dos talhões) */
+function territoryRemainingTiles(variant,total){
+ var metas=territoryMetas(),rect=territoryRectCount().total;
+ var mine=metas[variant];
+ if(mine&&mine.status==="completo")return 0;
+ if(variant==="full"&&metas.light&&metas.light.status==="completo")
+  return Math.max(0,total-rect);
+ if(mine&&mine.done)return Math.max(0,total-mine.done);
+ return total;
+}
+function startDownload(farmKeys,variant){
  if(dl.running){toast("Já tem um download em andamento.");panelOffline();return}
- toast("Calculando os recortes de satélite...");
+ toast(variant?"Calculando os recortes do território inteiro..."
+              :"Calculando os recortes de satélite...");
  setTimeout(function(){
-  var tiles=computeTiles(farmKeys);
-  var scope=farmKeys?(farmKeys.length===1?farmByKey[farmKeys[0]].name:farmKeys.length+" fazendas escolhidas")
-   :"todas as fazendas";
-  confirmModal("Baixar mapa offline?",
-   "<b>"+esc(scope)+"</b><br>"+fmtInt(tiles.length)+" recortes de satélite (zoom 9 a 17, com margem de 200 m ao redor dos talhões; aproximando além do 17, o app amplia o recorte do 17).<br>"+
-   "Tamanho estimado: <b>cerca de "+fmtInt(dlEstimateMB(tiles.length))+" MB</b>, guardados no aparelho.<br><br>"+
-   "Faça isso no <b>Wi-Fi</b>. Pode pausar e continuar depois: o que já baixou não baixa de novo.",
-   "Baixar agora").then(function(ok){
+  var tiles=variant?computeTerritoryTiles(variant):computeTiles(farmKeys);
+  var scope,label,detail;
+  if(variant){
+   var rect=territoryRectCount().total,z17=tiles.length-rect;
+   scope=territoryVariantName(variant);
+   label=scope;
+   detail="O <b>retângulo inteiro</b> que engloba todas as fazendas, com satélite "+
+    "<b>contínuo</b> também entre as fazendas, nas estradas e nas áreas sem talhão — "+
+    "não é fazenda por fazenda.<br>"+
+    fmtInt(rect)+" recortes do zoom 9 ao 16 em todo o retângulo"+
+    (variant==="full"
+     ?" + "+fmtInt(z17)+" recortes do zoom 17 sobre os talhões (margem de 200 m) = <b>"+
+      fmtInt(tiles.length)+" recortes</b>.<br>"
+     :". Sobre os talhões, aproximar além do 16 amplia o recorte do 16.<br>");
+   var remaining=territoryRemainingTiles(variant,tiles.length);
+   if(remaining<tiles.length)
+    detail+="Você já tem <b>"+fmtInt(tiles.length-remaining)+" recortes guardados</b>: "+
+     "o app aproveita todos e baixa só os <b>"+fmtInt(remaining)+" que faltam</b>"+
+     (variant==="full"&&remaining===z17?" (o zoom 17 dos talhões)":"")+".<br>";
+  }else{
+   scope=farmKeys?(farmKeys.length===1?farmByKey[farmKeys[0]].name:farmKeys.length+" fazendas escolhidas")
+    :"todas as fazendas";
+   label=scope;
+   detail=fmtInt(tiles.length)+" recortes de satélite (zoom 9 a 17, com margem de 200 m ao redor dos talhões; aproximando além do 17, o app amplia o recorte do 17).<br>";
+  }
+  var needMB=variant?dlEstimateMB(territoryRemainingTiles(variant,tiles.length))
+                     :dlEstimateMB(tiles.length);
+  var estP=(navigator.storage&&navigator.storage.estimate)
+   ?navigator.storage.estimate().catch(function(){return null})
+   :Promise.resolve(null);
+  estP.then(function(est){
+   var freeMB=(est&&est.quota!=null&&est.usage!=null)
+    ?Math.max(0,(est.quota-est.usage)/1048576):null;
+   if(variant&&freeMB!=null&&freeMB<needMB*0.8){
+    confirmModal("Falta espaço no aparelho",
+     "Esta opção precisa de cerca de <b>"+fmtInt(needMB)+" MB</b> e o aparelho mostra só "+
+     "<b>"+fmtInt(Math.round(freeMB))+" MB livres</b> para o app.<br><br>"+
+     "Libere espaço (apague fotos, vídeos ou apps que não usa)"+
+     (variant==="full"?" ou baixe a opção <b>Território completo</b>, que é mais leve":"")+
+     ". O que já está baixado continua guardado e utilizável — nada foi apagado.",
+     "Entendi");
+    return;
+   }
+   var spaceLine=freeMB!=null
+    ?"Espaço livre estimado no aparelho: <b>"+fmtInt(Math.round(freeMB))+" MB</b>"+
+     (freeMB<needMB*1.2?" — está apertado, libere um pouco antes se puder.":"")+"<br>"
+    :"";
+   confirmModal(variant?"Baixar esta opção do território?":"Baixar mapa offline?",
+    "<b>"+esc(scope)+"</b><br>"+detail+
+    "Tamanho estimado: <b>cerca de "+fmtInt(dlEstimateMB(tiles.length))+" MB</b> no total"+
+    (variant&&needMB<dlEstimateMB(tiles.length)
+     ?", dos quais faltam baixar cerca de <b>"+fmtInt(needMB)+" MB</b>":"")+
+    ", guardados no aparelho.<br>"+spaceLine+"<br>"+
+    "Faça isso no <b>Wi-Fi</b>. Pode pausar, cancelar e continuar depois: o que já baixou não baixa de novo.",
+    "Baixar agora").then(function(ok){
    if(!ok)return;
-   dl={running:true,paused:false,cancelled:false,tiles:tiles,idx:0,done:0,errors:0,skipped:0,label:scope};
+   dl={running:true,paused:false,cancelled:false,tiles:tiles,idx:0,done:0,
+    errors:0,skipped:0,empty:0,bytes:0,quota:false,label:label,
+    kind:variant?"territory":"farm",variant:variant||"",_saved:0};
+   persistTerritoryMeta("baixando");
+   if(navigator.storage&&navigator.storage.persist)
+    navigator.storage.persist().catch(function(){});
    panelOffline();
    var workers=[];for(var w=0;w<6;w++)workers.push(dlWorker());
    Promise.all(workers).then(function(){
     dl.running=false;
-    if(!dl.cancelled){
+    if(dl.quota){
+     persistTerritoryMeta("parcial");
+     confirmModal("O aparelho ficou sem espaço",
+      "O download parou porque <b>não coube mais</b> no aparelho. O que já baixou "+
+      "continua guardado e o mapa já abre offline nessa parte.<br><br>"+
+      "Libere espaço (apague fotos, vídeos ou apps que não usa) e toque em "+
+      "<b>Continuar</b> no painel Offline: ele retoma de onde parou, sem rebaixar o que já tem.",
+      "Entendi");
+    }else if(dl.cancelled){
+     persistTerritoryMeta("parcial");
+     toast("Download cancelado. O que já baixou continua guardado — dá para continuar depois.",5200);
+    }else if(dl.errors>0){
+     persistTerritoryMeta("parcial");
+     toast("Faltaram "+fmtInt(dl.errors)+" recortes (sinal?). Toque em continuar no Wi-Fi para completar sem rebaixar o resto.",6500);
+    }else{
+     persistTerritoryMeta("completo");
      store("mfs_offline_meta",{date:new Date().toISOString(),tiles:dl.done,scope:scope});
-     toast("Pacote offline pronto: "+fmtInt(dl.done)+" recortes guardados no aparelho.",5200);
-    }else toast("Download cancelado. O que já baixou continua guardado.");
+     toast((variant?"Território offline pronto: ":"Pacote offline pronto: ")+
+      fmtInt(dl.done)+" recortes guardados no aparelho.",5200);
+    }
     if(currentPanel==="offline")panelOffline();
+   });
    });
   });
  },30);
 }
-function dlWorker(){
- function next(){
-  if(dl.cancelled||dl.idx>=dl.tiles.length)return Promise.resolve();
-  if(dl.paused)return new Promise(function(r){setTimeout(r,400)}).then(next);
-  var t=dl.tiles[dl.idx++],url=tileUrl(t[0],t[1],t[2]);
-  return cacheGet(url).then(function(hit){
-   if(hit){dl.done++;dl.skipped++;updateDlUI();return next()}
-   return fetch(url).then(function(r){
-    if(!r.ok)throw new Error(r.status);
-    return r.blob();
-   }).then(function(blob){
-    /* recorte cinza "sem imagem" não entra no pacote: o zoom menor cobre */
-    if(blob.size===ESRI_EMPTY_TILE_BYTES)return null;
-    return caches.open(TILE_CACHE).then(function(c){
-     return c.put(url,new Response(blob,{headers:{"Content-Type":blob.type||"image/jpeg"}}))});
-   }).then(function(){dl.done++;updateDlUI();return next()})
-   .catch(function(){dl.errors++;dl.done++;updateDlUI();return next()});
-  });
+function dlSleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+function isQuotaError(e){
+ return !!e&&(e.name==="QuotaExceededError"||/quota|sem espaço|no space/i.test(e.message||""));
+}
+/* baixa um recorte com até 3 tentativas; devolve os bytes guardados,
+   0 se a Esri respondeu o recorte cinza "sem imagem" (nunca é guardado:
+   o zoom menor cobre) e lança erro com quota=true se faltar espaço */
+async function dlFetchTile(url,attempt){
+ var ctrl=window.AbortController?new AbortController():null;
+ var timer=ctrl?setTimeout(function(){ctrl.abort()},20000):null;
+ try{
+  var r=await fetch(url,ctrl?{signal:ctrl.signal}:undefined);
+  if(!r.ok)throw new Error("tile "+r.status);
+  var blob=await r.blob();
+  if(timer)clearTimeout(timer);
+  if(!blob||blob.size===ESRI_EMPTY_TILE_BYTES)return 0;
+  var c=await caches.open(TILE_CACHE);
+  await c.put(url,new Response(blob,
+   {headers:{"Content-Type":blob.type||"image/jpeg"}}));
+  return blob.size;
+ }catch(e){
+  if(timer)clearTimeout(timer);
+  if(isQuotaError(e)){var q=new Error("sem espaço");q.quota=true;throw q}
+  if(attempt<3&&navigator.onLine&&!dl.cancelled){
+   await dlSleep(attempt*1200);
+   return dlFetchTile(url,attempt+1);
+  }
+  throw e;
  }
- return next();
+}
+async function dlWorker(){
+ while(!dl.cancelled&&!dl.quota&&dl.idx<dl.tiles.length){
+  if(dl.paused||!navigator.onLine){await dlSleep(500);continue}
+  var t=dl.tiles[dl.idx++],url=tileUrl(t[0],t[1],t[2]);
+  try{
+   var hit=await cacheGet(url);
+   if(hit){dl.done++;dl.skipped++}
+   else{
+    var size=await dlFetchTile(url,1);
+    if(size===0)dl.empty++;else dl.bytes+=size;
+    dl.done++;
+   }
+  }catch(e){
+   if(e&&e.quota){dl.quota=true;dl.idx--;break}
+   dl.errors++;dl.done++;
+  }
+  updateDlUI();
+ }
 }
 function updateDlUI(){
  var bar=$("dlbar"),txt=$("dltxt");
+ if(dl.kind==="territory"&&dl.done-dl._saved>=250){
+  dl._saved=dl.done;persistTerritoryMeta("baixando");
+ }
  if(!bar||!dl.tiles.length)return;
- var pct=Math.round(dl.done/dl.tiles.length*100);
+ var pct=dl.done/dl.tiles.length*100;
  bar.style.width=pct+"%";
- txt.innerHTML="<b>"+pct+"%</b> · "+fmtInt(dl.done)+" de "+fmtInt(dl.tiles.length)+
-  " recortes · cerca de "+fmtInt(dlEstimateMB(dl.done))+" MB"+
+ txt.innerHTML="<b>"+fmt(pct,1)+"%</b> · "+fmtInt(dl.done)+" de "+fmtInt(dl.tiles.length)+
+  " recortes"+
+  (dl.bytes?" · "+fmt(dl.bytes/1048576,0)+" MB baixados agora":"")+
+  " · total estimado de "+fmtInt(dlEstimateMB(dl.tiles.length))+" MB"+
   (dl.skipped?" · "+fmtInt(dl.skipped)+" já estavam guardados":"")+
-  (dl.errors?" · "+dl.errors+" falharam (sem sinal?)":"")+
-  (dl.paused?" · <b>pausado</b>":"");
+  (dl.empty?" · "+fmtInt(dl.empty)+" sem imagem neste zoom (o zoom menor cobre)":"")+
+  (dl.errors?" · "+fmtInt(dl.errors)+" falharam":"")+
+  (dl.paused?" · <b>pausado</b>":
+   (!navigator.onLine?" · <b>sem internet — aguardando o sinal para continuar</b>":""));
+}
+function deleteOfflinePackage(){
+ confirmModal("Apagar o pacote offline?",
+  "Os recortes de satélite guardados (território e fazendas) serão apagados do aparelho. Os talhões, pontos e trilhas continuam. Para usar sem sinal de novo, baixe outra vez no Wi-Fi.",
+  "Apagar pacote",true).then(function(ok){
+  if(!ok)return;
+  caches.delete(TILE_CACHE).then(function(){
+   tileCacheP=null;tileBlobP={};
+   store("mfs_offline_meta",null);store("mfs_territory_meta",null);
+   store("mfs_overview_v1",null);
+   toast("Pacote offline apagado.");panelOffline()});
+ });
 }
 var selectedFarms=[];
+/* apagar uma opção só: detalhe máximo apaga o zoom 17 dos talhões e mantém
+   o território completo; território completo apaga o retângulo zoom 9 a 16 */
+function deleteTerritoryOption(variant){
+ var name=territoryVariantName(variant);
+ confirmModal("Apagar esta opção?",
+  variant==="full"
+   ?"Os recortes do <b>zoom 17 dos talhões</b> serão apagados. O <b>Território completo</b> (zoom 9 a 16) continua guardado, se já estiver baixado."
+   :"Os recortes do <b>retângulo inteiro (zoom 9 a 16)</b> serão apagados. Sem eles o satélite entre as fazendas some offline, mesmo que o zoom 17 dos talhões continue guardado.",
+  "Apagar opção",true).then(function(ok){
+  if(!ok)return;
+  toast("Apagando os recortes desta opção...");
+  setTimeout(function(){
+   var tiles=variant==="full"
+    ?computeTerritoryTiles("full").filter(function(t){return t[0]===17})
+    :computeTerritoryTiles("light");
+   caches.open(TILE_CACHE).then(function(c){
+    var i=0;
+    function batch(){
+     var jobs=[];
+     for(var k=0;k<400&&i<tiles.length;k++,i++)
+      jobs.push(c.delete(tileUrl(tiles[i][0],tiles[i][1],tiles[i][2])));
+     return Promise.all(jobs).then(function(){
+      if(i<tiles.length)return batch()});
+    }
+    return batch();
+   }).then(function(){
+    tileBlobP={};
+    var metas=territoryMetas(),rect=territoryRectCount().total;
+    if(variant==="full"){
+     var wasComplete=metas.full&&metas.full.status==="completo";
+     delete metas.full;
+     if(wasComplete&&!(metas.light&&metas.light.status==="completo"))
+      metas.light={variant:"light",status:"completo",total:rect,done:rect,
+       errors:0,empty:0,bytes:0,date:new Date().toISOString()};
+    }else{
+     delete metas.light;
+     if(metas.full&&metas.full.status==="completo"){
+      metas.full.status="parcial";
+      metas.full.done=Math.max(0,metas.full.total-rect);
+     }
+    }
+    store("mfs_territory_meta",metas);
+    toast(name+" apagado do aparelho.");
+    panelOffline();
+   }).catch(function(){toast("Não consegui apagar agora. Tente de novo.")});
+  },30);
+ });
+}
+function territoryStateText(variant,meta){
+ if(dl.running&&dl.kind==="territory"){
+  var pct=dl.tiles.length?dl.done/dl.tiles.length*100:0;
+  if(dl.variant===variant)
+   return "baixando agora — "+fmt(pct,1)+"% · "+fmt(dl.bytes/1048576,0)+" MB baixados";
+  return variant==="light"
+   ?"baixando junto com o detalhe máximo"
+   :"a base (território completo) está baixando";
+ }
+ if(!meta)return "não baixada ainda";
+ var when=meta.date?new Date(meta.date).toLocaleDateString("pt-BR"):"";
+ if(meta.status==="completo")
+  return "completa · cerca de "+fmtInt(dlEstimateMB(meta.total))+" MB · "+when;
+ var p=meta.total?Math.round((meta.done||0)/meta.total*100):0;
+ return "parcial — "+p+"% guardado · "+when;
+}
 function panelOffline(){
  var meta=store("mfs_offline_meta");
+ var tmetas=territoryMetas();
  var online=navigator.onLine;
+ var rectCount=territoryRectCount().total;
  var html="<div class='kv'><span>Conexão agora</span><b>"+(online?"Com internet":"Sem internet (offline)")+"</b></div>"+
   "<div class='kv'><span>Recortes guardados</span><b id='tilecount'>contando...</b></div>"+
   "<div class='kv'><span>Espaço usado pelo app</span><b id='storageuse'>—</b></div>"+
+  "<div class='kv'><span>Espaço livre estimado</span><b id='storagefree'>—</b></div>"+
   (meta?"<div class='kv'><span>Último pacote</span><b>"+esc(meta.scope)+" · "+
     new Date(meta.date).toLocaleDateString("pt-BR")+"</b></div>":"")+
   "<div class='kv'><span>Abertura offline</span><b id='swstatus'>verificando...</b></div>";
@@ -1885,9 +2152,42 @@ function panelOffline(){
    "<div class='rowbtns'><button class='bigbtn sec' id='dlpause'>"+(dl.paused?"Continuar":"Pausar")+"</button>"+
    "<button class='bigbtn danger' id='dlcancel'>Cancelar</button></div>";
  }else{
-  html+="<button class='bigbtn' id='dlall'>Baixar mapa offline — todas as fazendas</button>"+
-   "<p class='note'>Cerca de <b>19,7 mil recortes, uns 380 MB</b> no Wi-Fi, uma única vez. "+
-   "Depois disso o satélite abre sem sinal em todas as fazendas. No zoom máximo, acima do 17, a imagem é o recorte do 17 ampliado — fica mais suave, mas não some.</p>"+
+  function optCard(variant){
+   var meta=tmetas[variant];
+   var partial=meta&&meta.status!=="completo";
+   var complete=meta&&meta.status==="completo";
+   var isFull=variant==="full";
+   return "<div class='optcard"+(isFull?" max":"")+"'>"+
+    "<h4>"+esc(territoryVariantName(variant))+"</h4>"+
+    (isFull
+     ?"<p>O mesmo <b>retângulo inteiro</b> (zoom 9 a 16 contínuo) <b>mais o zoom 17 sobre os talhões</b>, com margem de 200 m ao redor.</p>"+
+      "<p><b>Zooms:</b> 9 a 16 em toda a área + 17 nos talhões<br>"+
+      "<b>Recortes:</b> <span id='opt-full-count'>calculando...</span><br>"+
+      "<b>Tamanho:</b> <span id='opt-full-size'>calculando...</span></p>"+
+      "<p><b>Detalhe no campo:</b> o mais nítido sobre os talhões — no zoom máximo dá para distinguir melhor a <b>cerca</b>, o carreador e a borda do talhão.</p>"+
+      "<p><b>Espaço livre recomendado:</b> pelo menos <b>1 GB</b> no aparelho.</p>"
+     :"<p>O <b>retângulo inteiro</b> que engloba todos os talhões, com satélite contínuo também <b>entre as fazendas</b> e nas estradas.</p>"+
+      "<p><b>Zooms:</b> 9 a 16 contínuos em toda a área<br>"+
+      "<b>Recortes:</b> "+fmtInt(rectCount)+"<br>"+
+      "<b>Tamanho:</b> cerca de "+fmtInt(dlEstimateMB(rectCount))+" MB</p>"+
+      "<p><b>Detalhe no campo:</b> no zoom máximo (16) dá para ver bem os <b>talhões, estradas e carreadores</b>; cerca e detalhe fino ficam mais suaves.</p>"+
+      "<p><b>Espaço livre recomendado:</b> pelo menos <b>700 MB</b> no aparelho.</p>")+
+    "<div class='optstate'>Estado: <b>"+esc(territoryStateText(variant,meta))+"</b></div>"+
+    "<button class='bigbtn"+(isFull&&!complete?"":" sec")+"' id='dlterr-"+variant+"'>"+
+     (partial?"Continuar esta opção":complete?"Conferir e completar"
+      :isFull?"Baixar o detalhe máximo":"Baixar o território completo")+"</button>"+
+    (meta?"<button class='bigbtn danger' id='delterr-"+variant+"'>Apagar esta opção</button>":"")+
+    "</div>";
+  }
+  html+="<div class='terrbox'>"+
+   "<h3>Todo o território offline — escolha uma opção</h3>"+
+   "<p class='note'>As duas baixam o <b>mapa inteiro</b> que engloba todas as fazendas, de uma vez — não é fazenda por fazenda. Você escolhe <b>uma</b> e baixa só ela. Se depois quiser a outra, o app aproveita o que já guardou e baixa só o que falta.</p>"+
+   "<div class='optgrid'>"+optCard("light")+optCard("full")+"</div>"+
+   "<p class='note warn'>Baixe no <b>Wi-Fi</b>. Antes de começar, o app confere o espaço livre estimado e avisa se faltar. Dá para <b>pausar, cancelar e continuar</b> depois, sem rebaixar o que já guardou.</p>"+
+   "</div>"+
+   "<h3 style='margin:20px 0 0'>Alternativa: só os talhões, por fazenda</h3>"+
+   "<button class='bigbtn sec' id='dlall'>Baixar só os talhões de todas as fazendas</button>"+
+   "<p class='note'>Cerca de <b>19,7 mil recortes, uns 380 MB</b>: satélite só sobre os talhões e 200 m ao redor, sem o território entre as fazendas. No zoom máximo, acima do 17, a imagem é o recorte do 17 ampliado — fica mais suave, mas não some.</p>"+
    "<h3 style='margin:18px 0 0'>Ou baixe só as fazendas da visita</h3>"+
    "<input type='search' id='selfarm' placeholder='Buscar fazenda para adicionar...'>"+
    "<div id='selresults'></div><div id='selchips'>"+
@@ -1895,7 +2195,7 @@ function panelOffline(){
     return "<span class='chip'><span class='dot' style='background:"+f.color+"'></span>"+
      esc(f.name)+" · cód. "+f.code+"<button data-unsel='"+esc(k)+"' aria-label='Remover'>✕</button></span>"}).join("")+
    "</div>"+
-   (selectedFarms.length?"<button class='bigbtn' id='dlsel'>Baixar satélite das "+selectedFarms.length+" escolhidas</button>":"")+
+   (selectedFarms.length?"<button class='bigbtn sec' id='dlsel'>Baixar satélite das "+selectedFarms.length+" escolhidas</button>":"")+
    "<button class='bigbtn sec' id='dlprepare'>Preparar o app para abrir sem internet</button>"+
    "<button class='bigbtn danger' id='dldelete'>Apagar pacote offline do aparelho</button>";
  }
@@ -1908,7 +2208,7 @@ function panelOffline(){
   "<p class='note'>1. Abra esta página no <b>Safari</b> do iPhone, ainda no Wi-Fi.<br>"+
   "2. Toque no botão <b>Compartilhar</b> (o quadrado com a seta para cima).<br>"+
   "3. Toque em <b>Adicionar à Tela de Início</b> e depois em <b>Adicionar</b>.<br>"+
-  "4. Abra pelo ícone novo na tela inicial e toque em <b>Baixar mapa offline</b> aqui neste painel, ainda no Wi-Fi.<br>"+
+  "4. Abra pelo ícone novo na tela inicial e toque em <b>Baixar território completo</b> aqui neste painel, ainda no Wi-Fi.<br>"+
   "5. Teste em <b>modo avião</b>: mapa, satélite, GPS, busca, pontos, trilhas e medições têm que abrir sem sinal. Se algo faltar, volte ao Wi-Fi e baixe de novo.</p>"+
   "<h3 style='margin:18px 0 6px'>Reserva em GeoPDF</h3>"+
   "<p class='note'>Na ficha de cada fazenda, o botão <b>PDF da fazenda</b> gera um GeoPDF com satélite, limites na cor da fazenda e rótulos código-número. "+
@@ -1921,19 +2221,22 @@ function panelOffline(){
   $("dlpause").onclick=function(){dl.paused=!dl.paused;panelOffline()};
   $("dlcancel").onclick=function(){dl.cancelled=true;dl.paused=false};
  }else{
+  $("dlterr-light").onclick=function(){startDownload(null,"light")};
+  $("dlterr-full").onclick=function(){startDownload(null,"full")};
+  if($("delterr-light"))$("delterr-light").onclick=function(){deleteTerritoryOption("light")};
+  if($("delterr-full"))$("delterr-full").onclick=function(){deleteTerritoryOption("full")};
+  /* contagem exata do detalhe máximo (e a lista pronta para o clique) sem travar a abertura do painel */
+  setTimeout(function(){
+   var tiles=computeTerritoryTiles("full");
+   var c=$("opt-full-count"),z=$("opt-full-size");
+   if(c)c.textContent=fmtInt(tiles.length)+" ("+fmtInt(rectCount)+" do retângulo + "+
+    fmtInt(tiles.length-rectCount)+" do zoom 17)";
+   if(z)z.textContent="cerca de "+fmtInt(dlEstimateMB(tiles.length))+" MB no total";
+  },60);
   $("dlall").onclick=function(){startDownload(null)};
   if($("dlsel"))$("dlsel").onclick=function(){startDownload(selectedFarms.slice())};
   $("dlprepare").onclick=prepareAppShell;
-  $("dldelete").onclick=function(){
-   confirmModal("Apagar o pacote offline?",
-    "Os recortes de satélite guardados serão apagados do aparelho. Os talhões, pontos e trilhas continuam. Para usar sem sinal de novo, baixe o pacote outra vez no Wi-Fi.",
-    "Apagar pacote",true).then(function(ok){
-    if(!ok)return;
-    caches.delete(TILE_CACHE).then(function(){
-     tileCacheP=null;tileBlobP={};
-     store("mfs_offline_meta",null);store("mfs_overview_v1",null);
-     toast("Pacote offline apagado.");panelOffline()});
-   })};
+  $("dldelete").onclick=deleteOfflinePackage;
   var sel=$("selfarm");
   sel.addEventListener("input",function(){
    var q=norm(this.value.trim()),box=$("selresults");
@@ -1966,6 +2269,9 @@ function refreshOfflineStatus(){
   navigator.storage.estimate().then(function(e){
    var el=$("storageuse");
    if(el&&e.usage!=null)el.textContent=fmt(e.usage/1048576,0)+" MB";
+   var free=$("storagefree");
+   if(free&&e.quota!=null&&e.usage!=null)
+    free.textContent=fmt(Math.max(0,e.quota-e.usage)/1048576,0)+" MB";
   }).catch(function(){});
  }
  var sw=$("swstatus");
@@ -3184,9 +3490,9 @@ if(store("mfs_last_geo")&&window.indexedDB){
  }).catch(startNormalMap);
 }else startNormalMap();
 registerSW();
-if(!store("mfs_offline_meta")&&navigator.onLine)
+if(!store("mfs_offline_meta")&&!store("mfs_territory_meta")&&navigator.onLine)
  setTimeout(function(){
-  toast("No Wi-Fi, toque em Offline e baixe o pacote de satélite para usar sem sinal em campo.",6500)},1200);
+  toast("No Wi-Fi, toque em Offline e baixe o território completo para usar todo o mapa sem sinal em campo.",6500)},1200);
 setTimeout(prefetchOverview,3000);
 </script>
 </body>
