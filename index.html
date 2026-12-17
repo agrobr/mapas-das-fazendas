@@ -1435,6 +1435,15 @@ var ESRI_EMPTY_TILE_BYTES=2521;
 function tileUrl(z,x,y){return "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/"+z+"/"+y+"/"+x}
 var map=L.map("map",{zoomControl:false,attributionControl:true,maxZoom:MAP_MAX_ZOOM,minZoom:8,zoomSnap:0.25});
 L.control.scale({position:"bottomleft",imperial:false,maxWidth:110}).addTo(map);
+/* Ordem de desenho no mapa: satélite (200) < talhões, contornos,
+   camadas importadas e desenhos (overlayPane, 400) < rótulos e pontos
+   (markerPane, 600) < ROTA (routePane, 620) < ponto do GPS (gpsPane,
+   640) < balões (popupPane, 700). A rota tem pane próprio para ficar
+   sempre por cima dos talhões e dos rótulos: sem isso, cada redesenho
+   dos talhões ao mover o mapa ou trocar de zoom inseria os polígonos
+   depois da linha da rota no mesmo SVG e a rota sumia por baixo. */
+map.createPane("routePane");map.getPane("routePane").style.zIndex=620;
+map.createPane("gpsPane");map.getPane("gpsPane").style.zIndex=640;
 var ALL_BOUNDS=L.latLngBounds([[-18.6414,-40.5466],[-17.8486,-39.7680]]);
 /* abre já na última vista usada (posição e zoom guardados no aparelho);
    na primeira vez, abre no zoom 12, que o pacote offline já tem guardado,
@@ -2242,7 +2251,7 @@ function fmtDist(m){return m<1000?Math.round(m)+" m":fmt(m/1000,2)+" km"}
 function onGPS(pos){
  gpsPos={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy||0};
  if(!gpsMarker){
-  gpsMarker=L.marker([gpsPos.lat,gpsPos.lng],{interactive:false,
+  gpsMarker=L.marker([gpsPos.lat,gpsPos.lng],{pane:"gpsPane",interactive:false,
    icon:L.divIcon({className:"",html:'<div class="gpsdot"></div>',iconSize:null})}).addTo(map);
   gpsCircle=L.circle([gpsPos.lat,gpsPos.lng],{radius:gpsPos.acc,color:"#1e90ff",
    weight:1,fillColor:"#1e90ff",fillOpacity:.12,interactive:false}).addTo(map);
@@ -2758,14 +2767,14 @@ function applyRoadRoute(j,origin){
 }
 function routePinLayers(group){
  var d=routeState.dest;
- L.marker([d.lat,d.lng],{interactive:false,keyboard:false,
+ L.marker([d.lat,d.lng],{pane:"routePane",interactive:false,keyboard:false,
   icon:L.divIcon({className:"",iconSize:null,
    html:'<svg class="routepin" viewBox="0 0 24 28">'+
     '<path d="M12 27S3 18.5 3 10.5a9 9 0 1118 0C21 18.5 12 27 12 27z" '+
     'fill="#0bbf8a" stroke="#eafff4" stroke-width="1.6"/>'+
     '<circle cx="12" cy="10.5" r="3.6" fill="#fff"/></svg>'})})
   .addTo(group);
- L.marker([d.lat,d.lng],{interactive:false,keyboard:false,
+ L.marker([d.lat,d.lng],{pane:"routePane",interactive:false,keyboard:false,
   icon:L.divIcon({className:"",iconSize:null,
    html:'<div class="routelabel">'+esc(d.shortLabel||d.label)+"</div>"})})
   .addTo(group);
@@ -2783,18 +2792,18 @@ function drawRoadRoute(){
  var s=routeState,g=routeFreshLayer();
  if(s.offRoadStart>40)
   L.polyline([s.origin,s.snappedOrigin],
-   {color:"#12d9a3",weight:5,opacity:.9,dashArray:"2 9",
+   {pane:"routePane",interactive:false,color:"#12d9a3",weight:5,opacity:.9,dashArray:"2 9",
     lineCap:"round"}).addTo(g);
- L.polyline(s.coords,{color:"#06382a",weight:11,opacity:.85,
+ L.polyline(s.coords,{pane:"routePane",interactive:false,color:"#06382a",weight:11,opacity:.85,
   lineJoin:"round",lineCap:"round"}).addTo(g);
- L.polyline(s.coords,{color:"#12d9a3",weight:7,opacity:1,
+ L.polyline(s.coords,{pane:"routePane",interactive:false,color:"#12d9a3",weight:7,opacity:1,
   lineJoin:"round",lineCap:"round"}).addTo(g);
  if(s.offRoadFinal>40)
   L.polyline([s.snappedDest,[s.dest.lat,s.dest.lng]],
-   {color:"#ffd75e",weight:5,opacity:.95,dashArray:"2 9",
+   {pane:"routePane",interactive:false,color:"#ffd75e",weight:5,opacity:.95,dashArray:"2 9",
     lineCap:"round"}).addTo(g);
  routeTraveled=L.polyline([],
-  {color:"#5f7d70",weight:7,opacity:.95,
+  {pane:"routePane",interactive:false,color:"#5f7d70",weight:7,opacity:.95,
    lineJoin:"round",lineCap:"round"}).addTo(g);
  var shown=0;
  s.steps.forEach(function(st,i){
@@ -2804,7 +2813,7 @@ function drawRoadRoute(){
   if(!m.location)return;
   shown++;
   L.marker([m.location[1],m.location[0]],
-   {interactive:false,keyboard:false,
+   {pane:"routePane",interactive:false,keyboard:false,
     icon:L.divIcon({className:"",iconSize:null,
      html:'<div class="turnmark"><svg viewBox="0 0 24 24" fill="none" '+
       'stroke="currentColor" stroke-width="2.8" stroke-linecap="round" '+
@@ -2822,7 +2831,7 @@ function setStraightRoute(msg){
  var g=routeFreshLayer();
  routeStraightLine=L.polyline(
   [s.origin,[s.dest.lat,s.dest.lng]],
-  {color:"#12d9a3",weight:6,opacity:.95,dashArray:"2 10",
+  {pane:"routePane",interactive:false,color:"#12d9a3",weight:6,opacity:.95,dashArray:"2 10",
    lineCap:"round"}).addTo(g);
  routePinLayers(g);
  updateRouteCard();
