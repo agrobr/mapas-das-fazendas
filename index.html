@@ -1199,6 +1199,42 @@ label.lbl{display:block;color:var(--mut);font-size:14px;margin:14px 0 2px;font-w
 #geoviewer .gvnote{color:#ffd7d7;font-size:15px;line-height:1.5;padding:12px 16px
  calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 
+/* ===== talhões importados, regiões offline e guia de campos ===== */
+#map{background:#16241b}
+#regionwarn{position:absolute;left:14px;right:14px;z-index:1009;display:none;
+ flex-direction:column;align-items:stretch;gap:8px;max-width:640px;margin:0 auto;
+ bottom:calc(var(--navh) + var(--cardh) + 14px);
+ background:var(--glass);border:1px solid rgba(255,207,63,.55);color:#fff;
+ border-radius:18px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.45);
+ backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);font-size:14px;line-height:1.4}
+#regionwarn.show{display:flex}
+#regionwarn .grow{flex:1;min-width:0}
+#regionwarn button{width:100%;min-height:46px;border-radius:999px;border:1.5px solid rgba(18,217,163,.6);
+ background:rgba(18,217,163,.14);color:#eafff4;font-size:14px;font-weight:750;padding:8px 14px}
+body.clean #regionwarn{opacity:.92}
+.badge{display:inline-block;background:rgba(18,217,163,.16);border:1px solid rgba(18,217,163,.55);
+ color:var(--acc);border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:750;margin-left:6px;vertical-align:2px}
+.badge.warnb{background:rgba(255,207,63,.13);border-color:rgba(255,207,63,.55);color:var(--warn)}
+.fieldtable{width:100%;border-collapse:collapse;margin:10px 0;font-size:14.5px}
+.fieldtable th,.fieldtable td{border-bottom:1px solid rgba(255,255,255,.09);
+ padding:10px 6px;text-align:left;vertical-align:top;line-height:1.45}
+.fieldtable th{color:var(--mut);font-weight:650}
+.fieldtable td:first-child{font-weight:800;color:#fff;white-space:nowrap}
+.previewbox{background:rgba(255,255,255,.04);border:1px solid var(--line);
+ border-radius:16px;padding:12px 14px;margin:10px 0;font-size:13.5px;line-height:1.55;color:#cfe6d6;word-break:break-word}
+.previewbox b{color:#fff}
+.previewbox .prow{padding:7px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.previewbox .prow:last-child{border-bottom:none}
+.regioncard{background:rgba(255,255,255,.04);border:1.5px solid var(--line2);
+ border-radius:18px;padding:14px;margin:10px 0}
+.regioncard h4{margin:0 0 4px;font-size:16.5px;line-height:1.3}
+.regioncard p{margin:4px 0;font-size:13.5px;line-height:1.5;color:#b9d2bf}
+.regioncard .bigbtn{min-height:50px;font-size:15px;margin:8px 0 0}
+.srccard{background:rgba(18,217,163,.06);border:1.5px solid rgba(18,217,163,.4);
+ border-radius:18px;padding:14px;margin:12px 0 4px}
+.srccard h4{margin:0 0 4px;font-size:16.5px}
+.srccard p{margin:4px 0;font-size:14px;line-height:1.5;color:#b9d2bf}
+
 /* ===== telas largas e baixas ===== */
 @media(min-width:760px){
  .sheet{left:auto;width:460px;border-radius:26px 0 0 0}
@@ -1241,6 +1277,7 @@ label.lbl{display:block;color:var(--mut);font-size:14px;margin:14px 0 2px;font-w
  </div>
 </div>
 <button id="gpsbanner" aria-label="Detalhe da minha posição" title="Minha posição"></button>
+<div id="regionwarn" role="status"><span class="grow" id="regionwarntext">Satélite desta região não baixado.</span><button id="regionwarnbtn">Baixar quando houver conexão</button></div>
 <div id="geobar"><div class="georow"><div class="geoinfo"><b id="geoname"></b><small id="geosub"></small></div><button id="geoexit">Mapa normal</button></div><div id="geopagerow"><button class="geopbtn nav" id="geoprev" aria-label="Página anterior">‹</button><button class="geopbtn" id="geopages">Páginas</button><button class="geopbtn" id="geogpspage" aria-label="Abrir na página do meu GPS">Meu GPS</button><button class="geopbtn nav" id="geonext" aria-label="Próxima página">›</button></div></div>
 <input type="file" id="geofile" accept="application/pdf,.pdf" hidden>
 <input type="file" id="importfile" hidden multiple accept=".zip,.kmz,.kml,.geojson,.json,.shp,.shx,.dbf,.prj,.cpg">
@@ -1273,7 +1310,7 @@ label.lbl{display:block;color:var(--mut);font-size:14px;margin:14px 0 2px;font-w
  <div class="fc-bar"><div id="fc-offbar"></div></div>
  <div class="fc-btns">
   <button id="fc-pdf"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M7 3h7l5 5v13a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M14 3v5h5"/></svg>PDF da fazenda</button>
-  <button id="fc-down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11m0 0l-4.2-4.2M12 14.5l4.2-4.2"/><path d="M4 17.5v1.8A1.7 1.7 0 005.7 21h12.6a1.7 1.7 0 001.7-1.7v-1.8"/></svg>Baixar satélite</button>
+  <button id="fc-down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11m0 0l-4.2-4.2M12 14.5l4.2-4.2"/><path d="M4 17.5v1.8A1.7 1.7 0 005.7 21h12.6a1.7 1.7 0 001.7-1.7v-1.8"/></svg>Baixar satélite desta fazenda</button>
  </div>
 </div>
 
@@ -1385,6 +1422,9 @@ DATA.talhoes.forEach(function(a,i){TALHOES.push({i:i,farm:FARMS[a[0]],num:a[1],h
 var farmByKey={};FARMS.forEach(function(f){farmByKey[f.key]=f;f.talhoes=[]});
 TALHOES.forEach(function(t){t.farm.talhoes.push(t)});
 FARMS.forEach(function(f){f.talhoes.sort(function(a,b){return a.num-b.num})});
+/* cópia dos talhões embutidos (LIMITE_ALCON): eles podem sair da tela e
+   voltar depois, e uma camada importada pode assumir o lugar deles */
+var EMBEDDED_FARMS=FARMS,EMBEDDED_TALHOES=TALHOES;
 var excluded={};(store("mfs_excluded")||[]).forEach(function(k){excluded[k]=1});
 var points=store("mfs_points")||[], tracks=store("mfs_tracks")||[];
 var settings=store("mfs_settings")||{basemap:"satelite",labels:true,fill:true};
@@ -1393,9 +1433,15 @@ if(settings.userLabels===undefined)settings.userLabels=true;
 if(settings.fill===undefined)settings.fill=true;
 if(settings.pdfStyleV!==2){settings.pdfStyle="areas";settings.pdfStyleV=2}
 if(settings.pdfStyle!=="numero")settings.pdfStyle="areas";
+/* de onde vêm os talhões da tela: "embedded" (LIMITE_ALCON), "none"
+   (retirados) ou "layer:<id>" (camada importada como minhas fazendas) */
+if(!settings.farmSource)settings.farmSource="embedded";
+if(settings.farmSource!=="embedded"){FARMS=[];TALHOES=[];farmByKey={}}
 function saveAll(){store("mfs_excluded",Object.keys(excluded));store("mfs_points",points);
  store("mfs_tracks",tracks);store("mfs_settings",settings)}
-function talLabel(t){return (t.farm.code||0)+"-"+t.num+" · "+fmt(t.ha)+" ha"}
+function talCodeNum(t){return (t.farm.code==="—"||t.farm.code===""||t.farm.code==null?
+ "sem cód.":t.farm.code)+"-"+t.num}
+function talLabel(t){return talCodeNum(t)+" · "+fmt(t.ha)+" ha"}
 function farmLabel(f){return f.name+" · cód. "+f.code+" · "+fmt(f.ha)+" ha"}
 /* Estilo do PDF gerado e da imagem do Mapa GeoPDF: "areas" (padrão, número do talhão e
    área em hectares em duas linhas, como na prancha de impressão) ou
@@ -1462,7 +1508,7 @@ var ALL_BOUNDS=L.latLngBounds([[-18.6414,-40.5466],[-17.8486,-39.7680]]);
    em vez da vista geral longe, que não tem recorte no pacote */
 var savedView=store("mfs_view");
 if(savedView&&isFinite(savedView.lat)&&isFinite(savedView.lng)&&isFinite(savedView.z)&&
-   savedView.lat>-19.6&&savedView.lat<-16.9&&savedView.lng>-41.6&&savedView.lng<-38.7)
+   savedView.lat>-85&&savedView.lat<85&&savedView.lng>-180&&savedView.lng<180)
  map.setView([savedView.lat,savedView.lng],
   Math.max(8,Math.min(MAP_MAX_ZOOM,savedView.z)),{animate:false});
 else map.setView([-18.1806,-40.0678],12,{animate:false}); /* mediana das fazendas */
@@ -1717,6 +1763,7 @@ function preloadInitialTiles(){
 /* com internet, guarda a vista geral (zoom 9 a 12 de toda a região) para
    afastar o zoom sem sinal pintar na hora; roda depois da abertura */
 function prefetchOverview(){
+ if(settings.farmSource&&settings.farmSource!=="embedded")return;
  if(!navigator.onLine||store("mfs_overview_v1")||
    store("mfs_territory_meta")||store("mfs_offline_meta"))return;
  var tiles=[];
@@ -1899,6 +1946,7 @@ document.addEventListener("visibilitychange",function(){
  if(document.visibilityState==="hidden")saveView()});
 /* totais fora da tela principal (tela limpa): moram na tela Fazendas */
 function totalsText(){
+ if(!FARMS.length)return "Nenhum talhão no mapa agora";
  var nf=0,nt=0,ha=0;
  FARMS.forEach(function(f){if(!excluded[f.key]){nf++;nt+=f.n;ha+=f.ha}});
  return fmtInt(nf)+" fazendas · "+fmtInt(nt)+" talhões · "+
@@ -1951,6 +1999,22 @@ function confirmModal(title,body,okLabel,danger){
 function flyFarm(f){if(typeof geoMode!=="undefined"&&geoMode)exitGeoMap();map.fitBounds([[f.bbox[1],f.bbox[0]],[f.bbox[3],f.bbox[2]]],{padding:[30,30]})}
 
 function panelFazendas(filter){
+ if(!FARMS.length){
+  openSheet("Fazendas",
+   "<p class='note'>Nenhum talhão está no mapa agora. Os talhões atuais "+
+   "(LIMITE_ALCON) foram retirados da tela — eles continuam guardados no "+
+   "app e podem voltar quando você quiser. Seus pontos, polígonos, "+
+   "trilhas e o pacote offline não foram apagados.</p>"+
+   "<button class='bigbtn' id='fz-import'>Importar meu shape de talhões</button>"+
+   "<button class='bigbtn sec' id='fz-guide'>Como preparar meu shape</button>"+
+   "<button class='bigbtn sec' id='fz-restore'>Restaurar talhões atuais (LIMITE_ALCON)</button>"+
+   farmSourceHtml(),"fazendas");
+  $("fz-import").onclick=function(){$("importfile").click()};
+  $("fz-guide").onclick=function(){panelShapeGuide()};
+  $("fz-restore").onclick=function(){setFarmSource("embedded",true)};
+  bindFarmSource();
+  return;
+ }
  var q=norm(filter||"");
  var list=FARMS.filter(function(f){return !excluded[f.key]&&
    (!q||norm(f.name).indexOf(q)>=0||String(f.code).indexOf(q)===0)})
@@ -1967,7 +2031,7 @@ function panelFazendas(filter){
  openSheet("Fazendas",html,"fazendas");
  $("fallmap").onclick=function(){closeSheet();
   if(typeof geoMode!=="undefined"&&geoMode)exitGeoMap();
-  map.fitBounds(ALL_BOUNDS,{padding:[24,24]})};
+  map.fitBounds(activeFarmBounds(),{padding:[24,24]})};
  $("farmfilter").addEventListener("input",function(){
   var v=this.value,pos=this.selectionStart;panelFazendas(v);
   var el=$("farmfilter");el.focus();try{el.setSelectionRange(pos,pos)}catch(e){}});
@@ -1994,6 +2058,8 @@ function offlineCardState(f){
     :dl.label};
  }
  var metas=(typeof territoryMetas==="function")?territoryMetas():{};
+ var region=(typeof regionForActive==="function")?regionForActive():null;
+ var rmeta=(region&&typeof regionMeta==="function")?regionMeta(region.id):null;
  var best=null;
  [["full","detalhe máximo"],["light","território completo"]].forEach(function(pair){
   var m=metas[pair[0]];if(!m||!m.total)return;
@@ -2002,7 +2068,14 @@ function offlineCardState(f){
    state:p>=100?"Atualizado":"Parcial"};
  });
  if(best)return {pct:best.pct,state:best.state,when:when(best.date),
-  scope:best.scope};
+  scope:best.scope+(region&&!region.embedded?" · "+region.name:"")};
+ if(rmeta&&rmeta.farmPack&&rmeta.farmPack.done&&
+    (rmeta.farmPack.scope==="todas as fazendas"||
+     (f&&rmeta.farmPack.scope===f.name)))
+  return {pct:rmeta.farmPack.status==="completo"?100:
+    Math.round(rmeta.farmPack.done/Math.max(1,rmeta.farmPack.total)*100),
+   state:rmeta.farmPack.status==="completo"?"Atualizado":"Parcial",
+   when:when(rmeta.farmPack.date),scope:rmeta.farmPack.scope};
  var meta=store("mfs_offline_meta");
  if(meta&&(meta.scope==="todas as fazendas"||(f&&meta.scope===f.name)))
   return {pct:100,state:"Atualizado",when:when(meta.date),scope:meta.scope};
@@ -2135,7 +2208,7 @@ function openTalhao(t){
   "<h3 style='margin:16px 0 4px'>Baixar este talhão</h3>"+
   exportItemRow("talhao",t.i)+
   "<p class='note'>Arquivo com o desenho do talhão "+
-  esc(f.code+"-"+t.num)+", área e perímetro, para abrir no QGIS "+
+  esc(talCodeNum(t))+", área e perímetro, para abrir no QGIS "+
   "ou no Google Earth.</p>";
  openSheet(talLabel(t),html,null);
  bindPdfStyleSeg();
@@ -2169,6 +2242,7 @@ function panelCamadas(){
   "<p class='note'>Nome e área escritos sobre os polígonos desenhados, "+
   "trilhas e pontos. Desligar esconde só os textos: os desenhos "+
   "continuam no mapa e a ficha abre ao tocar neles.</p>"+
+  farmSourceHtml()+
   importHtmlCamadas()+
   "<h3 style='margin:20px 0 4px'>Fazendas excluídas ("+exc.length+")</h3>"+
   (exc.length?exc.map(function(f){
@@ -2187,6 +2261,7 @@ function panelCamadas(){
  document.querySelectorAll("[data-restore]").forEach(function(b){
   b.onclick=function(){delete excluded[b.dataset.restore];saveAll();updateStats();
    renderPolygons();panelCamadas();toast("Fazenda restaurada no mapa.")}});
+ bindFarmSource();
  bindCamadasImport();
 }
 
@@ -2198,9 +2273,12 @@ searchEl.addEventListener("input",function(){
  var farms=FARMS.filter(function(f){return !excluded[f.key]&&
    (norm(f.name).indexOf(q)>=0||String(f.code).indexOf(q)===0)}).slice(0,12);
  var tals=[];
- if(/^\d/.test(q)){
+ if(/\d/.test(q)){
+  var qq=q.replace(/\s/g,"");
   tals=TALHOES.filter(function(t){return !excluded[t.farm.key]&&
-    (t.farm.code+"-"+t.num).indexOf(q.replace(/\s/g,""))===0}).slice(0,12);
+    (talCodeNum(t).toLowerCase().indexOf(qq)===0||
+     String(t.num).toLowerCase()===qq||
+     (qq.indexOf("-")>0&&talCodeNum(t).toLowerCase().indexOf(qq)>=0))}).slice(0,12);
  }
  var html=farms.map(function(f){
    return "<button data-sfarm='"+esc(f.key)+"'><span class='dot' style='background:"+f.color+"'></span>"+
@@ -2278,10 +2356,10 @@ function onGPS(pos){
   "stroke-width='2.1'><path d='M12 21s-7-5.5-7-11a7 7 0 1114 0c0 5.5-7 11-7 11z'/>"+
   "<circle cx='12' cy='10' r='2.8' fill='currentColor' stroke='none'/></svg>";
  if(t)banner.innerHTML=pin+"<span class='gpspilltext'>Você está em <b>"+
-   esc(t.farm.code+"-"+t.num)+"</b> · ±"+Math.round(gpsPos.acc)+" m</span>";
+   esc(talCodeNum(t))+"</b> · ±"+Math.round(gpsPos.acc)+" m</span>";
  else{var nr=nearestTalhao(gpsPos.lat,gpsPos.lng);
   banner.innerHTML=pin+"<span class='gpspilltext'>"+
-   (nr.talhao?"Perto de <b>"+esc(nr.talhao.farm.code+"-"+nr.talhao.num)+
+   (nr.talhao?"Perto de <b>"+esc(talCodeNum(nr.talhao))+
     "</b> · "+fmtDist(nr.dist):"Fora dos talhões")+
    " · ±"+Math.round(gpsPos.acc)+" m</span>";}
  if(typeof geoPendingGpsPage!=="undefined"&&geoPendingGpsPage){
@@ -2329,7 +2407,7 @@ function openGpsDetail(){
   "<div class='kv'><span>Coordenadas</span><b>"+
   gpsPos.lat.toFixed(6)+", "+gpsPos.lng.toFixed(6)+"</b></div>"+
   (tal?"<button class='bigbtn' id='gpsdetail-tal'>Abrir ficha do talhão "+
-   esc(tal.farm.code+"-"+tal.num)+"</button>":"")+
+   esc(talCodeNum(tal))+"</button>":"")+
   "<button class='bigbtn sec' id='gpsdetail-center'>Centralizar no meu GPS</button>";
  openSheet("Minha posição",html,null);
  if(tal)$("gpsdetail-tal").onclick=function(){openTalhao(tal)};
@@ -2648,11 +2726,12 @@ function routeFmtMin(sec){
 }
 function routeToTalhao(t){
  startRoute({kind:"talhao",lat:t.cen[0],lng:t.cen[1],talhaoI:t.i,
-  farmKey:t.farm.key,shortLabel:talLabel(t),
-  label:t.farm.code+"-"+t.num+" · "+t.farm.name});
+  farmKey:t.farm.key,farmSource:settings.farmSource,shortLabel:talLabel(t),
+  label:talCodeNum(t)+" · "+t.farm.name});
 }
 function routeToFarm(f){
  startRoute({kind:"fazenda",lat:f.cen[0],lng:f.cen[1],farmKey:f.key,
+  farmSource:settings.farmSource,
   shortLabel:f.name,label:f.name+" · cód. "+f.code});
 }
 function routeToPoint(p){
@@ -3290,6 +3369,8 @@ function toggleNavigation(){
  if(s.arrived){
   var talI=s.dest.talhaoI,farmKey=s.dest.farmKey;
   endRoute();
+  if(s.dest.farmSource&&s.dest.farmSource!==settings.farmSource){
+   toast("Rota encerrada.");return}
   if(talI!=null&&TALHOES[talI])openTalhao(TALHOES[talI]);
   else if(farmKey&&farmByKey[farmKey])openFarm(farmByKey[farmKey]);
   else toast("Rota encerrada.");
@@ -3386,7 +3467,7 @@ function askRouteHere(latlng){
  if(mode)return;
  if(typeof geoMode!=="undefined"&&geoMode)return;
  var t=talhaoAt(latlng.lat,latlng.lng);
- var label=t?(t.farm.code+"-"+t.num+" · "+t.farm.name):"Ponto no mapa";
+ var label=t?(talCodeNum(t)+" · "+t.farm.name):"Ponto no mapa";
  modal("<h3>Ir para cá?</h3><p class='note'>"+
   (t?("<b>"+esc(talLabel(t))+"</b> · "+esc(t.farm.name)+"<br>"):"")+
   latlng.lat.toFixed(6)+", "+latlng.lng.toFixed(6)+"</p>"+
@@ -3398,7 +3479,7 @@ function askRouteHere(latlng){
  $("rt-here-go").onclick=function(){
   closeModal();
   startRoute({kind:"mapa",lat:latlng.lat,lng:latlng.lng,
-   talhaoI:t?t.i:null,farmKey:t?t.farm.key:null,
+   talhaoI:t?t.i:null,farmKey:t?t.farm.key:null,farmSource:settings.farmSource,
    shortLabel:t?talLabel(t):"Destino",label:label});
  };
 }
@@ -3797,8 +3878,9 @@ function computeTiles(farmKeys,opts){
  if(sel)farmKeys.forEach(function(k){sel[k]=1});
  var set={},list=[];
  var zmin=opts.zmin==null?9:opts.zmin,zmax=opts.zmax==null?17:opts.zmax;
+ var list0=opts.talhoes||TALHOES;
  for(var z=zmin;z<=zmax;z++){
-  for(var i=0;i<TALHOES.length;i++){var t=TALHOES[i];
+  for(var i=0;i<list0.length;i++){var t=list0[i];
    if(sel&&!sel[t.farm.key])continue;
    if(!sel&&!opts.ignoreExcluded&&excluded[t.farm.key])continue;
    var mLat=200/110540,mLng=200/(111320*Math.cos(t.cen[0]*Math.PI/180));
@@ -3820,53 +3902,74 @@ function computeTiles(farmKeys,opts){
    nas estradas e nas áreas sem talhão. Zoom 9 a 16 no retângulo inteiro;
    na opção completa, zoom 17 só sobre os talhões, com margem de 200 m. */
 var TERRITORY_BBOX=[-40.54661360194401,-18.64136032726683,-39.76798480555419,-17.848590365];
-function territoryRectCount(){
- var total=0,per={};
+function territoryRectCount(bbox){
+ var b=bbox||TERRITORY_BBOX,total=0,per={};
  for(var z=9;z<=16;z++){
-  var nx=lng2tileX(TERRITORY_BBOX[2],z)-lng2tileX(TERRITORY_BBOX[0],z)+1;
-  var ny=lat2tileY(TERRITORY_BBOX[1],z)-lat2tileY(TERRITORY_BBOX[3],z)+1;
+  var nx=lng2tileX(b[2],z)-lng2tileX(b[0],z)+1;
+  var ny=lat2tileY(b[1],z)-lat2tileY(b[3],z)+1;
   per[z]=nx*ny;total+=nx*ny;
  }
  return {total:total,per:per};
 }
 var territoryTilesCache={};
-function computeTerritoryTiles(variant){
- if(territoryTilesCache[variant])return territoryTilesCache[variant];
+function computeTerritoryTiles(variant,region){
+ region=region||(typeof regionForActive==="function"&&regionForActive())||
+  embeddedRegion();
+ var b=region.bbox||TERRITORY_BBOX;
+ var key=region.id+"|"+variant+"|"+b.map(function(v){
+  return v.toFixed(4)}).join(",");
+ if(territoryTilesCache[key])return territoryTilesCache[key];
  var list=[];
  for(var z=9;z<=16;z++){
-  var x0=lng2tileX(TERRITORY_BBOX[0],z),x1=lng2tileX(TERRITORY_BBOX[2],z);
-  var y0=lat2tileY(TERRITORY_BBOX[3],z),y1=lat2tileY(TERRITORY_BBOX[1],z);
+  var x0=lng2tileX(b[0],z),x1=lng2tileX(b[2],z);
+  var y0=lat2tileY(b[3],z),y1=lat2tileY(b[1],z);
   for(var x=x0;x<=x1;x++)for(var y=y0;y<=y1;y++)list.push([z,x,y]);
  }
- if(variant==="full")
-  list=list.concat(computeTiles(null,{zmin:17,zmax:17,ignoreExcluded:true}));
- territoryTilesCache[variant]=list;
+ if(variant==="full"&&region.talhoes&&region.talhoes.length)
+  list=list.concat(computeTiles(null,{zmin:17,zmax:17,
+   ignoreExcluded:true,talhoes:region.talhoes}));
+ territoryTilesCache[key]=list;
  return list;
 }
 var dl={running:false,paused:false,cancelled:false,tiles:[],idx:0,done:0,
- errors:0,skipped:0,empty:0,bytes:0,quota:false,label:"",kind:"",variant:"",_saved:0};
+ errors:0,skipped:0,empty:0,bytes:0,quota:false,label:"",kind:"",variant:"",
+ regionId:"",regionName:"",regionBbox:null,_saved:0};
 function dlEstimateMB(n){return Math.round(n*20/1024)}
-/* estado próprio de cada opção: {light:{...},full:{...}} (migra o formato antigo) */
-function territoryMetas(){
- var m=store("mfs_territory_meta");
- if(!m)return {};
- if(m.variant){var o={};o[m.variant]=m;return o}
- return m;
+/* estado próprio de cada opção e de cada região:
+   {light:{...},full:{...}} no registro da região (migra o formato antigo
+   do território LIMITE_ALCON) */
+function territoryMetas(regionId){
+ var id=regionId;
+ if(!id){
+  var r=(typeof regionForActive==="function")?regionForActive():null;
+  id=r?r.id:"limite-alcon";
+ }
+ var meta=(typeof regionMeta==="function")?regionMeta(id):null;
+ return (meta&&meta.variants)||{};
 }
 function persistTerritoryMeta(status){
+ if(!dl.regionId)return;
+ var region={id:dl.regionId,name:dl.regionName,bbox:dl.regionBbox};
+ if(dl.kind==="farm"){
+  saveRegionMeta(region,{farmPack:{scope:dl.label,status:status,
+   total:dl.tiles.length,done:dl.done,errors:dl.errors,
+   date:new Date().toISOString()}});
+  return;
+ }
  if(dl.kind!=="territory")return;
- var metas=territoryMetas();
+ var metas=territoryMetas(dl.regionId);
  metas[dl.variant]={variant:dl.variant,status:status,
   total:dl.tiles.length,done:dl.done,errors:dl.errors,empty:dl.empty,
   bytes:dl.bytes,date:new Date().toISOString()};
  /* o detalhe máximo contém o território completo: se ele completou,
     a opção leve também está completa no aparelho */
  if(status==="completo"&&dl.variant==="full"){
-  var rect=territoryRectCount().total;
+  var rect=territoryRectCount(dl.regionBbox).total;
   metas.light={variant:"light",status:"completo",total:rect,done:rect,
    errors:0,empty:0,bytes:0,date:new Date().toISOString()};
  }
- store("mfs_territory_meta",metas);
+ saveRegionMeta(region,{variants:metas});
+ if(dl.regionId==="limite-alcon")store("mfs_territory_meta",metas);
 }
 function territoryVariantName(variant){
  return variant==="full"?"Território completo com detalhe máximo":"Território completo";
@@ -3874,8 +3977,9 @@ function territoryVariantName(variant){
 /* quantos recortes ainda faltam baixar de verdade, aproveitando o que já
    está guardado (ex.: já tem a opção leve e escolhe o detalhe máximo:
    falta só o zoom 17 dos talhões) */
-function territoryRemainingTiles(variant,total){
- var metas=territoryMetas(),rect=territoryRectCount().total;
+function territoryRemainingTiles(variant,total,region){
+ var metas=territoryMetas(region&&region.id),
+     rect=territoryRectCount(region&&region.bbox).total;
  var mine=metas[variant];
  if(mine&&mine.status==="completo")return 0;
  if(variant==="full"&&metas.light&&metas.light.status==="completo")
@@ -3883,16 +3987,23 @@ function territoryRemainingTiles(variant,total){
  if(mine&&mine.done)return Math.max(0,total-mine.done);
  return total;
 }
-function startDownload(farmKeys,variant){
+function startDownload(farmKeys,variant,region){
  if(dl.running){toast("Já tem um download em andamento.");panelOffline();return}
+ region=region||regionForActive()||embeddedRegion();
  toast(variant?"Calculando os recortes do território inteiro..."
               :"Calculando os recortes de satélite...");
  setTimeout(function(){
-  var tiles=variant?computeTerritoryTiles(variant):computeTiles(farmKeys);
+  var tiles=variant?computeTerritoryTiles(variant,region)
+   :computeTiles(farmKeys,region.embedded?{}:
+     {talhoes:(region.talhoes&&region.talhoes.length)?region.talhoes:TALHOES});
+  if(!tiles.length){
+   toast("Nenhum talhão nesta região para baixar. Importe seu shape ou restaure os talhões atuais em Camadas.",5600);
+   return;
+  }
   var scope,label,detail;
   if(variant){
-   var rect=territoryRectCount().total,z17=tiles.length-rect;
-   scope=territoryVariantName(variant);
+   var rect=territoryRectCount(region.bbox).total,z17=tiles.length-rect;
+   scope=territoryVariantName(variant)+" — "+region.name;
    label=scope;
    detail="O <b>retângulo inteiro</b> que engloba todas as fazendas, com satélite "+
     "<b>contínuo</b> também entre as fazendas, nas estradas e nas áreas sem talhão — "+
@@ -3902,7 +4013,7 @@ function startDownload(farmKeys,variant){
      ?" + "+fmtInt(z17)+" recortes do zoom 17 sobre os talhões (margem de 200 m) = <b>"+
       fmtInt(tiles.length)+" recortes</b>.<br>"
      :". Sobre os talhões, aproximar além do 16 amplia o recorte do 16.<br>");
-   var remaining=territoryRemainingTiles(variant,tiles.length);
+   var remaining=territoryRemainingTiles(variant,tiles.length,region);
    if(remaining<tiles.length)
     detail+="Você já tem <b>"+fmtInt(tiles.length-remaining)+" recortes guardados</b>: "+
      "o app aproveita todos e baixa só os <b>"+fmtInt(remaining)+" que faltam</b>"+
@@ -3913,7 +4024,7 @@ function startDownload(farmKeys,variant){
    label=scope;
    detail=fmtInt(tiles.length)+" recortes de satélite (zoom 9 a 17, com margem de 200 m ao redor dos talhões; aproximando além do 17, o app amplia o recorte do 17).<br>";
   }
-  var needMB=variant?dlEstimateMB(territoryRemainingTiles(variant,tiles.length))
+  var needMB=variant?dlEstimateMB(territoryRemainingTiles(variant,tiles.length,region))
                      :dlEstimateMB(tiles.length);
   var estP=(navigator.storage&&navigator.storage.estimate)
    ?navigator.storage.estimate().catch(function(){return null})
@@ -3946,7 +4057,9 @@ function startDownload(farmKeys,variant){
    if(!ok)return;
    dl={running:true,paused:false,cancelled:false,tiles:tiles,idx:0,done:0,
     errors:0,skipped:0,empty:0,bytes:0,quota:false,label:label,
-    kind:variant?"territory":"farm",variant:variant||"",_saved:0};
+    kind:variant?"territory":"farm",variant:variant||"",
+    regionId:region.id,regionName:region.name,regionBbox:region.bbox,
+    _saved:0};
    persistTerritoryMeta("baixando");
    if(navigator.storage&&navigator.storage.persist)
     navigator.storage.persist().catch(function(){});
@@ -3970,12 +4083,14 @@ function startDownload(farmKeys,variant){
      toast("Faltaram "+fmtInt(dl.errors)+" recortes (sinal?). Toque em continuar no Wi-Fi para completar sem rebaixar o resto.",6500);
     }else{
      persistTerritoryMeta("completo");
-     store("mfs_offline_meta",{date:new Date().toISOString(),tiles:dl.done,scope:scope});
-     toast((variant?"Território offline pronto: ":"Pacote offline pronto: ")+
-      fmtInt(dl.done)+" recortes guardados no aparelho.",5200);
+     if(dl.regionId==="limite-alcon")
+      store("mfs_offline_meta",{date:new Date().toISOString(),tiles:dl.done,scope:scope});
+     toast("Satélite de "+(variant?dl.regionName:scope)+
+      " pronto para uso offline — "+fmtInt(dl.done)+
+      " recortes guardados no aparelho.",6200);
     }
     if(currentPanel==="offline")panelOffline();
-    refreshFarmCardOffline();
+    refreshFarmCardOffline();updateRegionWarn();
    });
    });
   });
@@ -4033,7 +4148,7 @@ async function dlWorker(){
 function updateDlUI(){
  if(selectedFarm&&dl.done%20===0)refreshFarmCardOffline();
  var bar=$("dlbar"),txt=$("dltxt");
- if(dl.kind==="territory"&&dl.done-dl._saved>=250){
+ if(dl.regionId&&dl.done-dl._saved>=250){
   dl._saved=dl.done;persistTerritoryMeta("baixando");
  }
  if(!bar||!dl.tiles.length)return;
@@ -4057,15 +4172,18 @@ function deleteOfflinePackage(){
   caches.delete(TILE_CACHE).then(function(){
    tileCacheP=null;tileBlobP={};
    store("mfs_offline_meta",null);store("mfs_territory_meta",null);
+   store("mfs_regions",null);
    store("mfs_overview_v1",null);
-   toast("Pacote offline apagado.");panelOffline();refreshFarmCardOffline()});
+   toast("Pacote offline apagado.");panelOffline();refreshFarmCardOffline();
+   updateRegionWarn()});
  });
 }
 var selectedFarms=[];
 /* apagar uma opção só: detalhe máximo apaga o zoom 17 dos talhões e mantém
    o território completo; território completo apaga o retângulo zoom 9 a 16 */
-function deleteTerritoryOption(variant){
- var name=territoryVariantName(variant);
+function deleteTerritoryOption(variant,region){
+ region=region||regionForActive()||embeddedRegion();
+ var name=territoryVariantName(variant)+" — "+region.name;
  confirmModal("Apagar esta opção?",
   variant==="full"
    ?"Os recortes do <b>zoom 17 dos talhões</b> serão apagados. O <b>Território completo</b> (zoom 9 a 16) continua guardado, se já estiver baixado."
@@ -4075,8 +4193,13 @@ function deleteTerritoryOption(variant){
   toast("Apagando os recortes desta opção...");
   setTimeout(function(){
    var tiles=variant==="full"
-    ?computeTerritoryTiles("full").filter(function(t){return t[0]===17})
-    :computeTerritoryTiles("light");
+    ?computeTerritoryTiles("full",region).filter(function(t){return t[0]===17})
+    :computeTerritoryTiles("light",region);
+   var others=knownRegions().filter(function(r){
+    return r.id!==region.id&&regionDownloadState(r).downloaded});
+   if(others.length)
+    tiles=tiles.filter(function(t){
+     return !others.some(function(r){return tileIntersectsBbox(t,r.bbox)})});
    caches.open(TILE_CACHE).then(function(c){
     var i=0;
     function batch(){
@@ -4089,7 +4212,8 @@ function deleteTerritoryOption(variant){
     return batch();
    }).then(function(){
     tileBlobP={};
-    var metas=territoryMetas(),rect=territoryRectCount().total;
+    var metas=territoryMetas(region.id),
+        rect=territoryRectCount(region.bbox).total;
     if(variant==="full"){
      var wasComplete=metas.full&&metas.full.status==="completo";
      delete metas.full;
@@ -4103,15 +4227,17 @@ function deleteTerritoryOption(variant){
       metas.full.done=Math.max(0,metas.full.total-rect);
      }
     }
-    store("mfs_territory_meta",metas);
+    saveRegionMeta(region,{variants:metas});
+    if(region.id==="limite-alcon")store("mfs_territory_meta",metas);
     toast(name+" apagado do aparelho.");
-    panelOffline();refreshFarmCardOffline();
+    panelOffline();refreshFarmCardOffline();updateRegionWarn();
    }).catch(function(){toast("Não consegui apagar agora. Tente de novo.")});
   },30);
  });
 }
-function territoryStateText(variant,meta){
- if(dl.running&&dl.kind==="territory"){
+function territoryStateText(variant,meta,region){
+ if(dl.running&&dl.kind==="territory"&&
+    (!region||dl.regionId===region.id)){
   var pct=dl.tiles.length?dl.done/dl.tiles.length*100:0;
   if(dl.variant===variant)
    return "baixando agora — "+fmt(pct,1)+"% · "+fmt(dl.bytes/1048576,0)+" MB baixados";
@@ -4128,9 +4254,11 @@ function territoryStateText(variant,meta){
 }
 function panelOffline(){
  var meta=store("mfs_offline_meta");
- var tmetas=territoryMetas();
+ var region=regionForActive()||embeddedRegion();
+ var tmetas=territoryMetas(region.id);
  var online=navigator.onLine;
- var rectCount=territoryRectCount().total;
+ var rectCount=territoryRectCount(region.bbox).total;
+ selectedFarms=selectedFarms.filter(function(k){return farmByKey[k]});
  var html="<div class='kv'><span>Conexão agora</span><b>"+(online?"Com internet":"Sem internet (offline)")+"</b></div>"+
   "<div class='kv'><span>Recortes guardados</span><b id='tilecount'>contando...</b></div>"+
   "<div class='kv'><span>Espaço usado pelo app</span><b id='storageuse'>—</b></div>"+
@@ -4142,7 +4270,8 @@ function panelOffline(){
   html+="<h3 style='margin:18px 0 0'>Baixando: "+esc(dl.label)+"</h3>"+
    "<div class='progress'><div id='dlbar'></div></div><p class='note' id='dltxt'></p>"+
    "<div class='rowbtns'><button class='bigbtn sec' id='dlpause'>"+(dl.paused?"Continuar":"Pausar")+"</button>"+
-   "<button class='bigbtn danger' id='dlcancel'>Cancelar</button></div>";
+   "<button class='bigbtn danger' id='dlcancel'>Cancelar</button></div>"+
+   regionsHtmlOffline();
  }else{
   function optCard(variant){
    var meta=tmetas[variant];
@@ -4157,14 +4286,14 @@ function panelOffline(){
       "<b>Recortes:</b> <span id='opt-full-count'>calculando...</span><br>"+
       "<b>Tamanho:</b> <span id='opt-full-size'>calculando...</span></p>"+
       "<p><b>Detalhe no campo:</b> o mais nítido sobre os talhões — no zoom máximo dá para distinguir melhor a <b>cerca</b>, o carreador e a borda do talhão.</p>"+
-      "<p><b>Espaço livre recomendado:</b> pelo menos <b>1 GB</b> no aparelho.</p>"
+      "<p><b>Espaço livre recomendado:</b> "+(region.embedded?"pelo menos <b>1 GB</b> no aparelho.":"o tamanho acima mais uma folga no aparelho.")+"</p>"
      :"<p>O <b>retângulo inteiro</b> que engloba todos os talhões, com satélite contínuo também <b>entre as fazendas</b> e nas estradas.</p>"+
       "<p><b>Zooms:</b> 9 a 16 contínuos em toda a área<br>"+
       "<b>Recortes:</b> "+fmtInt(rectCount)+"<br>"+
       "<b>Tamanho:</b> cerca de "+fmtInt(dlEstimateMB(rectCount))+" MB</p>"+
       "<p><b>Detalhe no campo:</b> no zoom máximo (16) dá para ver bem os <b>talhões, estradas e carreadores</b>; cerca e detalhe fino ficam mais suaves.</p>"+
-      "<p><b>Espaço livre recomendado:</b> pelo menos <b>700 MB</b> no aparelho.</p>")+
-    "<div class='optstate'>Estado: <b>"+esc(territoryStateText(variant,meta))+"</b></div>"+
+      "<p><b>Espaço livre recomendado:</b> "+(region.embedded?"pelo menos <b>700 MB</b> no aparelho.":"o tamanho acima mais uma folga no aparelho.")+"</p>")+
+    "<div class='optstate'>Estado: <b>"+esc(territoryStateText(variant,meta,region))+"</b></div>"+
     "<button class='bigbtn"+(isFull&&!complete?"":" sec")+"' id='dlterr-"+variant+"'>"+
      (partial?"Continuar esta opção":complete?"Conferir e completar"
       :isFull?"Baixar o detalhe máximo":"Baixar o território completo")+"</button>"+
@@ -4172,14 +4301,16 @@ function panelOffline(){
     "</div>";
   }
   html+="<div class='terrbox'>"+
-   "<h3>Todo o território offline — escolha uma opção</h3>"+
-   "<p class='note'>As duas baixam o <b>mapa inteiro</b> que engloba todas as fazendas, de uma vez — não é fazenda por fazenda. Você escolhe <b>uma</b> e baixa só ela. Se depois quiser a outra, o app aproveita o que já guardou e baixa só o que falta.</p>"+
+   "<h3>Satélite desta região — "+esc(region.name)+"</h3>"+
+   "<p class='note'>As duas opções baixam o <b>mapa inteiro</b> da caixa que engloba os talhões desta região, com margem, de uma vez — não é fazenda por fazenda. Você escolhe <b>uma</b> e baixa só ela. Se depois quiser a outra, o app aproveita o que já guardou e baixa só o que falta. Com internet, o satélite carrega em qualquer lugar importado, mesmo sem baixar.</p>"+
    "<div class='optgrid'>"+optCard("light")+optCard("full")+"</div>"+
    "<p class='note warn'>Baixe no <b>Wi-Fi</b>. Antes de começar, o app confere o espaço livre estimado e avisa se faltar. Dá para <b>pausar, cancelar e continuar</b> depois, sem rebaixar o que já guardou.</p>"+
    "</div>"+
+   regionsHtmlOffline()+
    "<h3 style='margin:20px 0 0'>Alternativa: só os talhões, por fazenda</h3>"+
    "<button class='bigbtn sec' id='dlall'>Baixar só os talhões de todas as fazendas</button>"+
-   "<p class='note'>Cerca de <b>19,7 mil recortes, uns 380 MB</b>: satélite só sobre os talhões e 200 m ao redor, sem o território entre as fazendas. No zoom máximo, acima do 17, a imagem é o recorte do 17 ampliado — fica mais suave, mas não some.</p>"+
+   "<p class='note'>"+(region.embedded?"Cerca de <b>19,7 mil recortes, uns 380 MB</b>: s":"S")+
+   "atélite só sobre os talhões e 200 m ao redor, sem o território entre as fazendas. No zoom máximo, acima do 17, a imagem é o recorte do 17 ampliado — fica mais suave, mas não some.</p>"+
    "<h3 style='margin:18px 0 0'>Ou baixe só as fazendas da visita</h3>"+
    "<input type='search' id='selfarm' placeholder='Buscar fazenda para adicionar...'>"+
    "<div id='selresults'></div><div id='selchips'>"+
@@ -4220,17 +4351,18 @@ function panelOffline(){
   "<p class='note'>O arquivo único guarda o app com todos os talhões. Os recortes de satélite baixados ficam no navegador/aparelho onde foram baixados.</p>";
  openSheet("Mapa offline",html,"offline");
  refreshOfflineStatus();
+ bindRegionsOffline();
  if(dl.running){updateDlUI();
   $("dlpause").onclick=function(){dl.paused=!dl.paused;panelOffline()};
   $("dlcancel").onclick=function(){dl.cancelled=true;dl.paused=false};
  }else{
-  $("dlterr-light").onclick=function(){startDownload(null,"light")};
-  $("dlterr-full").onclick=function(){startDownload(null,"full")};
-  if($("delterr-light"))$("delterr-light").onclick=function(){deleteTerritoryOption("light")};
-  if($("delterr-full"))$("delterr-full").onclick=function(){deleteTerritoryOption("full")};
+  $("dlterr-light").onclick=function(){startDownload(null,"light",region)};
+  $("dlterr-full").onclick=function(){startDownload(null,"full",region)};
+  if($("delterr-light"))$("delterr-light").onclick=function(){deleteTerritoryOption("light",region)};
+  if($("delterr-full"))$("delterr-full").onclick=function(){deleteTerritoryOption("full",region)};
   /* contagem exata do detalhe máximo (e a lista pronta para o clique) sem travar a abertura do painel */
   setTimeout(function(){
-   var tiles=computeTerritoryTiles("full");
+   var tiles=computeTerritoryTiles("full",region);
    var c=$("opt-full-count"),z=$("opt-full-size");
    if(c)c.textContent=fmtInt(tiles.length)+" ("+fmtInt(rectCount)+" do retângulo + "+
     fmtInt(tiles.length-rectCount)+" do zoom 17)";
@@ -6749,8 +6881,10 @@ function loadUserData(){
    return String(b.date).localeCompare(String(a.date))});
   userPolygons=(res[1]||[]).sort(function(a,b){
    return String(b.date).localeCompare(String(a.date))});
+  restoreFarmSourceFromLayers();
   renderImportedLayers();renderUserPolygons();
   if(currentPanel==="camadas")panelCamadas();
+  if(currentPanel==="offline")panelOffline();
   if(currentPanel==="poligono")panelPoligono();
  }).catch(function(){
   toast("Não consegui ler as camadas guardadas neste aparelho.",4500);
@@ -6773,6 +6907,7 @@ function renderImportedLayers(){
  importedLayerGroup.clearLayers();
  importedLayers.forEach(function(layer){
   if(layer.visible===false)return;
+  if(activeLayerId()===layer.id)return; /* em uso como minhas fazendas */
   var fc={type:"FeatureCollection",features:layer.features.map(function(f){
    return{type:"Feature",properties:{_f:f},geometry:f.geom}})};
   L.geoJSON(fc,{
@@ -6830,22 +6965,22 @@ var TALHAO_DBF_FIELDS=[
  {name:"PERIM_M",type:"N",length:14,decimals:2}
 ];
 function talhaoFeature(t){
- var f=t.farm,codeNum=f.code+"-"+t.num;
+ var f=t.farm,codeNum=talCodeNum(t);
  var polys=t.rings.map(function(flat){
   var ring=[];
   for(var i=0;i<flat.length;i+=2)ring.push([flat[i+1],flat[i]]);
   return[closeRing(ring)];
  });
- var geom=polys.length===1?
+ var geom=t.geom||(polys.length===1?
   {type:"Polygon",coordinates:polys[0]}:
-  {type:"MultiPolygon",coordinates:polys};
+  {type:"MultiPolygon",coordinates:polys});
  var perimM=geomMetrics(geom).perimM;
  return{name:codeNum,
   desc:"Fazenda: "+f.name+"\nCódigo da fazenda: "+f.code+
    "\nTalhão: "+codeNum,
-  props:{FAZENDA:f.code,NOME_FAZ:f.name,TALHAO:codeNum,
+  props:Object.assign({},t.props||{},{FAZENDA:f.code,NOME_FAZ:f.name,TALHAO:codeNum,
    AREA_HA:Number(t.ha.toFixed(4)),
-   PERIM_M:Number(perimM.toFixed(2))},
+   PERIM_M:Number(perimM.toFixed(2))}),
   dbfFields:TALHAO_DBF_FIELDS,
   areaHa:t.ha,perimM:perimM,
   color:f.color,geom:geom};
@@ -6950,7 +7085,7 @@ function exportFeatures(docName,features,color,format){
 function exportItem(kind,id,format){
  if(kind==="talhao"){
   var t=TALHOES[+id];
-  if(t)exportFeatures(t.farm.code+"-"+t.num,
+  if(t)exportFeatures(talCodeNum(t),
    [talhaoFeature(t)],t.farm.color,format);
  }else if(kind==="farm"){
   var f=FARMS[+id];
@@ -7088,9 +7223,16 @@ function handleImportFiles(fileList){
  },60);
 }
 function askImportLayer(result){
- var color=nextLayerColor();
+ result.features.forEach(enrichFeatureProps);
  var warnings=(result.warnings||[]).filter(function(w,i,arr){
   return arr.indexOf(w)===i});
+ if(polygonFeatures(result.features).length){
+  farmImportModal({features:result.features,
+   suggestedName:result.suggestedName||"Minhas fazendas",
+   sourceName:result.sourceName||"",warnings:warnings});
+  return;
+ }
+ var color=nextLayerColor();
  modal("<h3>Subir camada</h3>"+
   "<p class='note'><b>"+result.features.length+" desenhos</b> ("+
   esc(kindSummary(result.features))+") de "+
@@ -7149,21 +7291,35 @@ function importHtmlCamadas(){
  var html="<h3 style='margin:20px 0 4px'>Subir arquivo</h3>"+
   "<button class='bigbtn' id='impbtn'>Importar shape, KMZ ou KML</button>"+
   "<p class='note'>Também aceita <b>GeoJSON</b> e <b>ZIP de shapefile</b> "+
-  "(.shp, .shx, .dbf e .prj juntos). A camada fica guardada "+
-  "<b>no aparelho</b> e não mexe nos talhões, pontos nem trilhas.</p>"+
+  "(.shp, .shx, .dbf e .prj juntos). Com os campos <b>FAZENDA</b>, "+
+  "<b>NOME_FAZ</b>, <b>TALHAO</b> e <b>AREA_HA</b> na tabela de atributos, "+
+  "a camada pode virar <b>minhas fazendas</b>, substituindo os talhões "+
+  "atuais na tela com as mesmas informações na descrição.</p>"+
+  "<button class='bigbtn sec' id='imp-guide'>Como preparar meu shape</button>"+
   "<h3 style='margin:16px 0 4px'>Camadas importadas ("+
   importedLayers.length+")</h3>";
  if(!userDataLoaded)html+="<p class='note'>Carregando camadas guardadas...</p>";
  else if(!importedLayers.length)
   html+="<p class='note'>Nenhuma camada importada ainda.</p>";
  else html+=importedLayers.map(function(layer){
+  var isActive=activeLayerId()===layer.id;
+  var hasPoly=polygonFeatures(layer.features).length>0;
   return"<div class='listitem'><span class='dot' style='background:"+
    layer.color+"'></span><span class='grow'><b>"+esc(layer.name)+"</b>"+
+   (isActive?"<span class='badge'>minhas fazendas</span>":
+    (layer.farmMapping?"<span class='badge'>talhões ligados</span>":""))+
    "<div class='sub'>"+layer.features.length+" desenhos · "+
    esc(kindSummary(layer.features))+"</div>"+
-   "<label class='toggle mini'><input type='checkbox' data-layertoggle='"+
-   layer.id+"'"+(layer.visible!==false?" checked":"")+
-   "> Mostrar no mapa</label>"+
+   ((layer.farmWarnings&&layer.farmWarnings.length)?
+    "<div class='sub warn'>"+layer.farmWarnings.map(esc).join("<br>")+"</div>":"")+
+   (isActive?
+    "<div class='sub'>Em uso como minhas fazendas: rótulo código-número, "+
+    "busca, GPS, rota e PDF iguais aos talhões atuais.</div>"
+    :"<label class='toggle mini'><input type='checkbox' data-layertoggle='"+
+     layer.id+"'"+(layer.visible!==false?" checked":"")+
+     "> Mostrar no mapa</label>"+
+     (hasPoly?"<button class='bigbtn sec' data-layerfarms='"+layer.id+
+      "' style='min-height:50px;font-size:15px'>Usar como minhas fazendas</button>":""))+
    exportItemRow("layer",layer.id)+
    "</span>"+
    "<button class='iconbtn' data-layergo='"+layer.id+
@@ -7176,6 +7332,15 @@ function importHtmlCamadas(){
 function bindCamadasImport(){
  var btn=$("impbtn");
  if(btn)btn.onclick=function(){$("importfile").click()};
+ var gd=$("imp-guide");
+ if(gd)gd.onclick=function(){panelShapeGuide()};
+ document.querySelectorAll("[data-layerfarms]").forEach(function(b){
+  b.onclick=function(){
+   var layer=importedLayers.filter(function(l){
+    return l.id===b.dataset.layerfarms})[0];
+   if(layer)useLayerAsFarms(layer);
+  };
+ });
  document.querySelectorAll("[data-layertoggle]").forEach(function(input){
   input.onchange=function(){
    var layer=importedLayers.filter(function(l){
@@ -7198,23 +7363,1012 @@ function bindCamadasImport(){
    var layer=importedLayers.filter(function(l){
     return l.id===b.dataset.layerdel})[0];
    if(!layer)return;
+   var wasActive=activeLayerId()===layer.id;
    confirmModal("Apagar camada importada?",
     "<b>"+esc(layer.name)+"</b> ("+layer.features.length+
-    " desenhos) sai do aparelho. Os talhões, pontos, trilhas e "+
-    "polígonos não são apagados.",
+    " desenhos) sai do aparelho."+
+    (wasActive?" Ela está em uso como <b>minhas fazendas</b>: ao apagar, "+
+     "os talhões atuais (LIMITE_ALCON) voltam para a tela.":"")+
+    " Pontos, trilhas e polígonos não são apagados.",
     "Apagar camada",true).then(function(ok){
     if(!ok)return;
     idbDelete("layers",layer.id).then(function(){
      importedLayers=importedLayers.filter(function(l){
       return l.id!==layer.id});
+     if(wasActive){
+      settings.farmSource="embedded";saveAll();
+      applyFarmDataset(EMBEDDED_FARMS,EMBEDDED_TALHOES);
+      toast("Camada apagada. Talhões atuais de volta no mapa.",5200);
+     }else toast("Camada apagada.");
      renderImportedLayers();panelCamadas();
-     toast("Camada apagada.");
     });
    });
   };
  });
  bindExportItems();
 }
+
+
+/* ===== substituir os talhões: retirar o LIMITE_ALCON, ligar os campos
+   da tabela de atributos e usar a camada importada como fazendas =====
+   A camada importada ligada vira a fonte dos talhões da tela (FARMS e
+   TALHOES são reconstruídos dela), então busca, GPS, rota, cartão,
+   PDF, GeoPDF, baixar KML/KMZ/shape e excluir/restaurar fazenda
+   funcionam igual aos talhões atuais. Pontos, polígonos, trilhas e o
+   pacote offline nunca são apagados ao trocar a fonte. */
+var FARM_FIELD_ALIASES={
+ code:["fazenda","codfaz","codigofaz","codigofazenda","codfazenda",
+  "fazcod","idfazenda","codigodafazenda"],
+ name:["nomefaz","nome","fazendanome","nomefazenda","nomedafazenda"],
+ num:["talhao","codtalhao","numtalhao","numerotalhao","talhaonum",
+  "ntalhao","numerodotalhao"],
+ area:["areaha","area","areahectares","areadotalhao","ha"]
+};
+var FARM_COLORS=["#ff3b30","#ff9500","#ffd60a","#7ee787","#00c853",
+ "#00bfa5","#00b0ff","#2979ff","#651fff","#aa00ff","#ff4081","#ff6e40",
+ "#c6ff00","#64ffda","#40c4ff","#b388ff","#ff80ab","#ffcc80","#a7ffeb",
+ "#82b1ff"];
+function normFieldName(s){
+ return norm(s).replace(/[^a-z0-9]/g,"");
+}
+/* KML do Google Earth / do próprio app pode trazer a descrição sem
+   tabela: "Fazenda: X / Código da fazenda: 1210 / Talhão: 1210-11".
+   Vira campos para o reconhecimento funcionar igual ao shape. */
+function enrichFeatureProps(f){
+ f.props=f.props||{};
+ var desc=String(f.desc||"");
+ function grab(re){var m=desc.match(re);return m?m[1].trim():""}
+ if(f.props.NOME_FAZ===undefined){
+  var nm=grab(/Fazenda:\s*([^\n]+)/i);
+  if(nm)f.props.NOME_FAZ=nm;
+ }
+ if(f.props.FAZENDA===undefined){
+  var cd=grab(/C[óo]digo(?: da fazenda)?:\s*([^\n]+)/i);
+  if(cd)f.props.FAZENDA=cd;
+ }
+ if(f.props.TALHAO===undefined){
+  var tl=grab(/Talh[ãa]o:\s*([^\n]+)/i);
+  if(tl)f.props.TALHAO=tl;
+ }
+ if(f.props.TALHAO===undefined&&f.name&&/^\S+-\S+$/.test(String(f.name).trim())){
+  var parts=String(f.name).trim().split("-");
+  if(f.props.FAZENDA===undefined)f.props.FAZENDA=parts.slice(0,-1).join("-");
+  f.props.TALHAO=String(f.name).trim();
+ }
+ return f;
+}
+function polygonFeatures(features){
+ return (features||[]).filter(function(f){
+  return geomKind(f.geom)==="poligono"});
+}
+function collectFields(features){
+ var seen={},out=[];
+ polygonFeatures(features).forEach(function(f){
+  Object.keys(f.props||{}).forEach(function(k){
+   if(!seen[k]){seen[k]=1;out.push(k)}});
+ });
+ return out;
+}
+function detectFarmMapping(features){
+ features.forEach(enrichFeatureProps);
+ var fields=collectFields(features),mapping={code:"",name:"",num:"",area:""};
+ Object.keys(FARM_FIELD_ALIASES).forEach(function(role){
+  var aliases=FARM_FIELD_ALIASES[role];
+  for(var i=0;i<aliases.length&&!mapping[role];i++){
+   for(var j=0;j<fields.length;j++){
+    if(normFieldName(fields[j])===aliases[i]){mapping[role]=fields[j];break}
+   }
+  }
+ });
+ var missing=["code","name","num"].filter(function(r){return !mapping[r]});
+ return{fields:fields,mapping:mapping,missing:missing,
+  complete:missing.length===0&&polygonFeatures(features).length>0};
+}
+function parseNumBR(v){
+ if(v===null||v===undefined||v==="")return NaN;
+ if(typeof v==="number")return v;
+ var t=String(v).trim().replace(/\s/g,"");
+ if(/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t))
+  t=t.replace(/\./g,"").replace(",",".");
+ else t=t.replace(",",".");
+ return parseFloat(t);
+}
+function parseFarmCode(v){
+ if(v===null||v===undefined)return "";
+ var t=String(v).trim();
+ if(!t||t==="0"||t==="0.0"||t==="0,0")return "";
+ var n=parseNumBR(t);
+ if(isFinite(n)&&Math.abs(n-Math.round(n))<1e-9&&/^-?[\d.,]+$/.test(t))
+  return Math.round(n);
+ return t;
+}
+function parseTalNum(v,code){
+ if(v===null||v===undefined)return "";
+ var t=String(v).trim();
+ if(!t||t==="0"||t==="0.0")return "";
+ /* TALHAO gravado como "1210-11" (exportação do app): fica só o 11 */
+ if(code!==""&&code!=="—"&&t.indexOf(String(code)+"-")===0)
+  t=t.slice(String(code).length+1).trim();
+ var n=parseNumBR(t);
+ if(isFinite(n)&&Math.abs(n-Math.round(n))<1e-9&&/^-?[\d.,]+$/.test(t))
+  return Math.round(n);
+ return t;
+}
+function compareTalNum(a,b){
+ var na=typeof a==="number",nb=typeof b==="number";
+ if(na&&nb)return a-b;
+ if(na)return -1;
+ if(nb)return 1;
+ return String(a).localeCompare(String(b),"pt-BR",{numeric:true});
+}
+function geomOuterRings(geom){
+ if(!geom)return[];
+ if(geom.type==="Polygon")return geom.coordinates.length?[geom.coordinates[0]]:[];
+ if(geom.type==="MultiPolygon")
+  return geom.coordinates.map(function(p){return p[0]}).filter(Boolean);
+ return[];
+}
+function ringCentroid(ring){
+ var a=0,cx=0,cy=0;
+ for(var i=0;i<ring.length-1;i++){
+  var x0=ring[i][0],y0=ring[i][1],x1=ring[i+1][0],y1=ring[i+1][1];
+  var cr=x0*y1-x1*y0;a+=cr;cx+=(x0+x1)*cr;cy+=(y0+y1)*cr;
+ }
+ if(Math.abs(a)<1e-12){
+  var sx=0,sy=0;
+  ring.forEach(function(c){sx+=c[0];sy+=c[1]});
+  return[sy/ring.length,sx/ring.length];
+ }
+ return[cy/(3*a),cx/(3*a)];
+}
+function buildFarmDataset(layerId,features,mapping){
+ var polys=polygonFeatures(features);
+ var ignored=(features||[]).length-polys.length;
+ var groups={},order=[];
+ var semNumero=0,semCodigo=0,semNome=0,areaCalculada=0;
+ var codeNames={};
+ polys.forEach(function(f){
+  enrichFeatureProps(f);
+  var props=f.props||{};
+  var code=parseFarmCode(mapping.code?props[mapping.code]:"");
+  var name=mapping.name?String(props[mapping.name]==null?"":props[mapping.name]).trim():"";
+  var num=parseTalNum(mapping.num?props[mapping.num]:"",code);
+  if(code===""){semCodigo++;code="—"}
+  if(!name){semNome++;name="Fazenda sem nome"}
+  if(num===""){semNumero++;num="s/n"}
+  if(code!=="—"){
+   (codeNames[code]=codeNames[code]||{});
+   codeNames[code][name]=1;
+  }
+  /* mesmo código com nomes diferentes não mistura: separa por nome */
+  var gkey=String(code)+"|"+norm(name);
+  var farm=groups[gkey];
+  if(!farm){
+   farm={key:"imp:"+layerId+":"+gkey,code:code,name:name,n:0,ha:0,
+    color:"#ff3b30",cen:[0,0],bbox:[180,90,-180,-90],talhoes:[],
+    _wlat:0,_wlng:0,_w:0};
+   groups[gkey]=farm;order.push(farm);
+  }
+  var met=geomMetrics(f.geom);
+  var ha=mapping.area?parseNumBR(props[mapping.area]):NaN;
+  if(isFinite(ha)&&ha>0&&met.areaHa>0){
+   var ratio=ha/met.areaHa;
+   if(ratio>5000&&ratio<20000)ha=ha/10000; /* área veio em m² */
+  }
+  if(!isFinite(ha)||ha<=0){ha=met.areaHa;areaCalculada++}
+  var rings=geomOuterRings(f.geom).map(function(ring){
+   var flat=[];
+   closeRing(ring).forEach(function(c){flat.push(c[1],c[0])});
+   return flat;
+  });
+  var b=featuresBounds([f]);
+  var outer=geomOuterRings(f.geom);
+  var cen=outer.length?ringCentroid(outer[0]):
+   (b?[(b.s+b.n)/2,(b.w+b.e)/2]:[0,0]);
+  var extraProps={};
+  Object.keys(props).forEach(function(k){extraProps[k]=props[k]});
+  var t={i:0,farm:farm,num:num,ha:ha,cen:cen,
+   bbox:b?[b.w,b.s,b.e,b.n]:[cen[1],cen[0],cen[1],cen[0]],
+   rings:rings,geom:f.geom,props:extraProps};
+  farm.talhoes.push(t);
+  farm.ha+=ha;farm.n++;
+  farm._wlat+=cen[0]*ha;farm._wlng+=cen[1]*ha;farm._w+=ha;
+  if(t.bbox[0]<farm.bbox[0])farm.bbox[0]=t.bbox[0];
+  if(t.bbox[1]<farm.bbox[1])farm.bbox[1]=t.bbox[1];
+  if(t.bbox[2]>farm.bbox[2])farm.bbox[2]=t.bbox[2];
+  if(t.bbox[3]>farm.bbox[3])farm.bbox[3]=t.bbox[3];
+ });
+ order.sort(function(a,b){
+  var ca=typeof a.code==="number",cb=typeof b.code==="number";
+  if(ca&&cb&&a.code!==b.code)return a.code-b.code;
+  return a.name.localeCompare(b.name,"pt-BR")});
+ var talhoes=[],totalHa=0;
+ order.forEach(function(farm,fi){
+  farm.i=fi;
+  farm.color=FARM_COLORS[fi%FARM_COLORS.length];
+  farm.cen=farm._w?[farm._wlat/farm._w,farm._wlng/farm._w]:
+   [(farm.bbox[1]+farm.bbox[3])/2,(farm.bbox[0]+farm.bbox[2])/2];
+  delete farm._wlat;delete farm._wlng;delete farm._w;
+  farm.talhoes.sort(function(a,b){return compareTalNum(a.num,b.num)});
+  farm.talhoes.forEach(function(t){t.i=talhoes.length;talhoes.push(t)});
+  totalHa+=farm.ha;
+ });
+ var warnings=[];
+ if(semNumero)warnings.push(semNumero+(semNumero===1?
+  " talhão sem número":" talhões sem número")+
+  " — aparece como “s/n” no rótulo.");
+ if(semCodigo)warnings.push(semCodigo+(semCodigo===1?
+  " talhão de fazenda sem código":" talhões de fazendas sem código")+
+  " — agrupados pelo nome da fazenda.");
+ if(semNome)warnings.push(semNome+(semNome===1?
+  " talhão sem nome de fazenda":" talhões sem nome de fazenda")+".");
+ if(ignored)warnings.push(ignored+(ignored===1?
+  " desenho que não é polígono ficou fora dos talhões":
+  " desenhos que não são polígonos ficaram fora dos talhões")+
+  " (continuam na camada importada).");
+ var dup=[];
+ order.forEach(function(farm){
+  var seen={};
+  farm.talhoes.forEach(function(t){
+   var k=String(t.num);
+   seen[k]=(seen[k]||0)+1;
+  });
+  Object.keys(seen).forEach(function(k){
+   if(seen[k]>1)dup.push(talCodeNum({farm:farm,num:k})+" ("+seen[k]+"×)");
+  });
+ });
+ if(dup.length)warnings.push("Número repetido na mesma fazenda: "+
+  dup.slice(0,8).join(", ")+(dup.length>8?" e mais "+(dup.length-8):"")+
+  ". Todos entram no mapa; confira a tabela se foi engano.");
+ Object.keys(codeNames).forEach(function(code){
+  var names=Object.keys(codeNames[code]);
+  if(names.length>1)warnings.push("Código "+code+" aparece com "+
+   names.length+" nomes ("+names.slice(0,3).join(", ")+
+   ") — cada nome virou uma fazenda separada, sem misturar.");
+ });
+ return{farms:order,talhoes:talhoes,warnings:warnings,
+  stats:{farms:order.length,talhoes:talhoes.length,ha:totalHa,
+   ignored:ignored,areaCalculada:areaCalculada}};
+}
+function activeLayerId(){
+ var src=settings.farmSource||"embedded";
+ return src.indexOf("layer:")===0?src.slice(6):null;
+}
+function activeFarmLayer(){
+ var id=activeLayerId();
+ if(!id)return null;
+ return importedLayers.filter(function(l){return l.id===id})[0]||null;
+}
+function farmSourceLabel(){
+ var src=settings.farmSource||"embedded";
+ if(src==="embedded")return "Talhões atuais (LIMITE_ALCON)";
+ if(src==="none")return "Nenhum talhão na tela";
+ var layer=activeFarmLayer();
+ return layer?("Minhas fazendas — "+layer.name):"Minhas fazendas (carregando...)";
+}
+function rebuildFarmIndex(){
+ farmByKey={};
+ FARMS.forEach(function(f){farmByKey[f.key]=f});
+ farmsByHa=FARMS.slice().sort(function(a,b){return b.ha-a.ha});
+ talGrid={};
+ TALHOES.forEach(function(t){
+  var x0=Math.floor(t.bbox[0]/GRID_CELL),x1=Math.floor(t.bbox[2]/GRID_CELL),
+      y0=Math.floor(t.bbox[1]/GRID_CELL),y1=Math.floor(t.bbox[3]/GRID_CELL);
+  for(var x=x0;x<=x1;x++)for(var y=y0;y<=y1;y++){
+   var k=x+","+y;(talGrid[k]||(talGrid[k]=[])).push(t)}
+ });
+}
+function applyFarmDataset(farms,talhoes){
+ FARMS=farms;TALHOES=talhoes;
+ rebuildFarmIndex();
+ if(typeof territoryTilesCache!=="undefined")territoryTilesCache={};
+ if(typeof selectedFarms!=="undefined")
+  selectedFarms=selectedFarms.filter(function(k){return farmByKey[k]});
+ if(highlightLayer){map.removeLayer(highlightLayer);highlightLayer=null}
+ if(selectedFarm&&!farmByKey[selectedFarm.key])hideFarmCard();
+ if(typeof routeState!=="undefined"&&routeState&&routeState.dest){
+  routeState.dest.talhaoI=null;routeState.dest.farmKey=null;
+ }
+ renderPolygons();renderImportedLayers();updateStats();
+ if(typeof updateRegionWarn==="function")updateRegionWarn();
+}
+function activeFarmBounds(){
+ if(FARMS.length){
+  var w=180,s=90,e=-180,n=-90;
+  FARMS.forEach(function(f){
+   if(f.bbox[0]<w)w=f.bbox[0];if(f.bbox[1]<s)s=f.bbox[1];
+   if(f.bbox[2]>e)e=f.bbox[2];if(f.bbox[3]>n)n=f.bbox[3]});
+  return L.latLngBounds([[s,w],[n,e]]);
+ }
+ return ALL_BOUNDS;
+}
+function setFarmSource(source,fit,quiet){
+ settings.farmSource=source;saveAll();
+ if(source==="embedded"){
+  applyFarmDataset(EMBEDDED_FARMS,EMBEDDED_TALHOES);
+  if(!quiet)toast("Talhões atuais (LIMITE_ALCON) de volta no mapa.");
+ }else if(source==="none"){
+  applyFarmDataset([],[]);
+  if(!quiet)toast("Talhões retirados da tela. Restaure em Camadas quando quiser.",4600);
+ }else{
+  var layer=activeFarmLayer();
+  if(layer&&layer.farmMapping){
+   var ds=buildFarmDataset(layer.id,layer.features,layer.farmMapping);
+   applyFarmDataset(ds.farms,ds.talhoes);
+   if(!quiet)toast("Minhas fazendas no mapa: "+ds.stats.farms+
+    " fazendas · "+ds.stats.talhoes+" talhões.",4600);
+  }else{
+   applyFarmDataset([],[]);
+   if(!quiet)toast("Carregando minhas fazendas guardadas no aparelho...");
+  }
+ }
+ if(fit&&FARMS.length){
+  if(typeof geoMode!=="undefined"&&geoMode)exitGeoMap();
+  closeSheet();
+  map.fitBounds(activeFarmBounds(),{padding:[30,30]});
+ }
+ if(currentPanel==="camadas")panelCamadas();
+ if(currentPanel==="fazendas")panelFazendas("");
+}
+function restoreFarmSourceFromLayers(){
+ var src=settings.farmSource||"embedded";
+ if(src.indexOf("layer:")!==0)return;
+ var layer=activeFarmLayer();
+ if(layer&&layer.farmMapping){
+  var ds=buildFarmDataset(layer.id,layer.features,layer.farmMapping);
+  applyFarmDataset(ds.farms,ds.talhoes);
+ }else if(layer&&!layer.farmMapping){
+  var det=detectFarmMapping(layer.features);
+  if(det.complete){
+   layer.farmMapping=det.mapping;
+   idbPut("layers",layer).catch(function(){});
+   var ds2=buildFarmDataset(layer.id,layer.features,det.mapping);
+   applyFarmDataset(ds2.farms,ds2.talhoes);
+  }else{
+   settings.farmSource="embedded";saveAll();
+   applyFarmDataset(EMBEDDED_FARMS,EMBEDDED_TALHOES);
+   toast("A camada das suas fazendas precisa ligar os campos de novo — voltei aos talhões atuais.",6000);
+  }
+ }else{
+  settings.farmSource="embedded";saveAll();
+  applyFarmDataset(EMBEDDED_FARMS,EMBEDDED_TALHOES);
+  toast("Não achei a camada das suas fazendas neste aparelho — voltei aos talhões atuais (LIMITE_ALCON).",6000);
+ }
+}
+function farmSourceHtml(){
+ var src=settings.farmSource||"embedded";
+ var counts=FARMS.length?totalsText():"";
+ var html="<h3 style='margin:20px 0 4px'>Talhões do mapa</h3>"+
+  "<div class='srccard'><h4>"+esc(farmSourceLabel())+"</h4>";
+ if(src==="embedded"){
+  html+="<p>"+esc(counts)+". Para trocar pelos seus shapes, importe o "+
+   "arquivo e escolha <b>Usar como minhas fazendas</b> — ou retire estes "+
+   "talhões da tela agora. Retirar não apaga nada: pontos, polígonos, "+
+   "trilhas e o pacote offline continuam, e dá para restaurar aqui.</p>"+
+   "<button class='bigbtn sec' id='src-remove'>Retirar os talhões atuais (LIMITE_ALCON)</button>";
+ }else if(src==="none"){
+  html+="<p>Nenhum talhão está desenhado. Importe seu shape para usar "+
+   "como minhas fazendas, ou restaure os talhões atuais.</p>"+
+   "<button class='bigbtn' id='src-import'>Importar meu shape de talhões</button>"+
+   "<button class='bigbtn sec' id='src-restore'>Restaurar talhões atuais (LIMITE_ALCON)</button>";
+ }else{
+  html+="<p>"+esc(counts)+". Estes são os talhões da sua camada "+
+   "importada, com rótulo código-número, busca, GPS, rota e PDF iguais "+
+   "aos talhões atuais.</p>"+
+   "<button class='bigbtn sec' id='src-restore'>Voltar aos talhões atuais (LIMITE_ALCON)</button>"+
+   "<button class='bigbtn sec' id='src-hide'>Retirar minhas fazendas da tela</button>";
+ }
+ html+="<button class='bigbtn sec' id='src-guide'>Como preparar meu shape</button></div>";
+ return html;
+}
+function bindFarmSource(){
+ var rm=$("src-remove"),rs=$("src-restore"),hd=$("src-hide"),
+     gd=$("src-guide"),im=$("src-import");
+ if(rm)rm.onclick=function(){
+  confirmModal("Retirar os talhões atuais?",
+   "Os talhões do <b>LIMITE_ALCON</b> saem do mapa, da busca, do GPS e "+
+   "das contagens.<br><br>Nada é apagado: seus pontos, polígonos, "+
+   "trilhas, camadas importadas e o pacote offline continuam guardados, "+
+   "e você restaura os talhões atuais em <b>Camadas → Talhões do mapa</b> "+
+   "quando quiser.",
+   "Retirar talhões",true).then(function(ok){
+   if(ok)setFarmSource("none",false);
+  });
+ };
+ if(rs)rs.onclick=function(){setFarmSource("embedded",true)};
+ if(hd)hd.onclick=function(){setFarmSource("none",false)};
+ if(gd)gd.onclick=function(){panelShapeGuide()};
+ if(im)im.onclick=function(){$("importfile").click()};
+}
+function panelShapeGuide(){
+ var html="<p class='note'>Para os seus talhões aparecerem com as "+
+  "mesmas informações dos atuais — rótulo <b>código-número</b> no mapa "+
+  "(ex.: <b>1210-11</b>), nome da fazenda, área na descrição ao tocar, "+
+  "busca, GPS nomeando o talhão, rota e PDF — a tabela de atributos do "+
+  "shape precisa destes campos, um por talhão:</p>"+
+  "<table class='fieldtable'><tr><th>Campo</th><th>Tipo</th><th>Para quê</th></tr>"+
+  "<tr><td>FAZENDA</td><td>número</td><td>Código da fazenda. É a primeira parte do rótulo: <b>1210</b>-11. Talhões com o mesmo código formam a mesma fazenda, com uma cor só.</td></tr>"+
+  "<tr><td>NOME_FAZ</td><td>texto</td><td>Nome da fazenda, como aparece na ficha e na busca: ex. FAZ. PLANALTO III.</td></tr>"+
+  "<tr><td>TALHAO</td><td>número</td><td>Número do talhão dentro da fazenda. É a segunda parte do rótulo: 1210-<b>11</b>.</td></tr>"+
+  "<tr><td>AREA_HA</td><td>número (opcional)</td><td>Área em hectares. Se não vier, o app calcula pelo desenho do polígono.</td></tr></table>"+
+  "<p class='note'><b>Exemplo de uma linha da tabela:</b> FAZENDA = 1210 · "+
+  "NOME_FAZ = FAZ. PLANALTO III · TALHAO = 11 · AREA_HA = 8,42 → no mapa "+
+  "aparece <b>1210-11 · 8,4 ha</b> e, ao tocar, a ficha mostra fazenda, "+
+  "código, número, área, perímetro e centro — igual aos talhões atuais.</p>"+
+  "<p class='note'>Também são reconhecidos, sem diferenciar maiúsculas "+
+  "nem acentos: código = <b>COD_FAZ</b> ou <b>CODIGO_FAZ</b>; nome = "+
+  "<b>NOME</b> ou <b>FAZENDA_NOME</b>; número = <b>COD_TALHAO</b>, "+
+  "<b>TALHÃO</b> ou <b>NUM_TALHAO</b>; área = <b>ÁREA</b> ou <b>AREA</b>. "+
+  "Se os seus campos tiverem outros nomes, ao importar abre a tela "+
+  "<b>Ligar os campos</b> para você apontar qual campo seu é cada um, "+
+  "com prévia da sua tabela.</p>"+
+  "<p class='note'>Suba o <b>shape em ZIP</b> (.shp, .shx, .dbf e .prj "+
+  "juntos) ou <b>KMZ, KML ou GeoJSON</b> com os mesmos campos. Ao "+
+  "importar, escolha <b>Usar como minhas fazendas</b>: os talhões atuais "+
+  "saem da tela e os seus entram no lugar, inclusive se forem de outra "+
+  "região — aí o app oferece baixar o satélite da região nova para usar "+
+  "offline. Talhão sem número ou fazenda sem código não trava a "+
+  "importação: entra no mapa e aparece numa lista de avisos.</p>"+
+  "<button class='bigbtn' id='guide-import'>Importar meu shape agora</button>";
+ openSheet("Como preparar meu shape",html,"mais");
+ $("guide-import").onclick=function(){$("importfile").click()};
+}
+
+/* ---------- importar ligando os campos ---------- */
+function fieldSelectHtml(id,label,fields,value,optional){
+ return "<label class='lbl' for='"+id+"'>"+esc(label)+"</label>"+
+  "<select id='"+id+"'><option value=''>"+
+  (optional?"— não tem / calcular pelo desenho —":"— escolha o campo —")+
+  "</option>"+fields.map(function(f){
+   return "<option value='"+esc(f)+"'"+(f===value?" selected":"")+">"+
+    esc(f)+"</option>"}).join("")+"</select>";
+}
+function farmImportModal(opts){
+ var features=opts.features;
+ features.forEach(enrichFeatureProps);
+ var det=detectFarmMapping(features);
+ var mapping=(opts.existingLayer&&opts.existingLayer.farmMapping)||det.mapping;
+ var fields=det.fields;
+ var complete=!!(mapping.code&&mapping.name&&mapping.num);
+ var showSelects=!complete;
+ var color=opts.existingLayer?opts.existingLayer.color:nextLayerColor();
+ var polyCount=polygonFeatures(features).length;
+ var title=opts.existingLayer?"Usar como minhas fazendas":
+  (complete?"Subir talhões":"Ligar os campos");
+ var html="<h3>"+esc(title)+"</h3>"+
+  "<p class='note'><b>"+features.length+" desenhos</b> ("+
+  esc(kindSummary(features))+")"+
+  (opts.sourceName?" de "+esc(opts.sourceName):"")+".</p>";
+ if(!complete){
+  html+="<p class='note'>Não reconheci todos os campos da tabela de "+
+   "atributos. Aponte qual campo seu é cada um — é isso que faz o "+
+   "rótulo <b>código-número</b> (ex.: 1210-11), o nome e a área "+
+   "aparecerem igual aos talhões atuais. A área é opcional: sem ela, "+
+   "o app calcula pelo desenho.</p>";
+ }else{
+  html+="<p class='note'>Campos reconhecidos na tabela: código = "+
+   "<b>"+esc(mapping.code)+"</b> · nome = <b>"+esc(mapping.name)+
+   "</b> · número do talhão = <b>"+esc(mapping.num)+"</b>"+
+   (mapping.area?" · área = <b>"+esc(mapping.area)+"</b>":
+    " · área calculada pelo desenho")+".</p>"+
+   "<button class='bigbtn sec' id='map-toggle'>Trocar a ligação dos campos</button>";
+ }
+ html+="<div id='map-selects' style='display:"+(showSelects?"block":"none")+"'>"+
+  fieldSelectHtml("map-code","Código da fazenda (ex.: FAZENDA = 1210)",fields,mapping.code,false)+
+  fieldSelectHtml("map-name","Nome da fazenda (ex.: NOME_FAZ)",fields,mapping.name,false)+
+  fieldSelectHtml("map-num","Número do talhão (ex.: TALHAO = 11)",fields,mapping.num,false)+
+  fieldSelectHtml("map-area","Área em hectares (ex.: AREA_HA)",fields,mapping.area,true)+
+  "</div>"+
+  "<div id='map-stats'></div>"+
+  "<div id='map-preview'></div>";
+ if(!opts.existingLayer){
+  html+="<label class='lbl'>Nome da camada</label>"+
+   "<input type='text' id='impname' value='"+
+   esc(opts.suggestedName||"Minhas fazendas")+"'>"+
+   "<label class='lbl'>Cor no mapa (se salvar só como camada)</label>"+
+   "<div class='swatches' id='impsw'>"+LAYER_COLORS.map(function(c){
+    return "<button data-color='"+c+"' class='swatch"+
+     (c===color?" on":"")+"' style='background:"+c+
+     "' aria-label='Cor "+c+"'></button>"}).join("")+"</div>";
+ }
+ html+="<button class='bigbtn' id='map-farms'>Usar como minhas fazendas "+
+  "(substitui os talhões atuais na tela)</button>"+
+  "<div class='rowbtns'><button class='bigbtn sec' id='map-cancel'>Cancelar</button>"+
+  "<button class='bigbtn sec' id='map-layer'>"+
+  (opts.existingLayer?"Manter só como camada":"Salvar só como camada")+
+  "</button></div>"+
+  "<button class='bigbtn sec' id='map-guide'>Como preparar meu shape</button>";
+ modal(html);
+ function currentMapping(){
+  if($("map-selects").style.display==="none")return mapping;
+  return{code:$("map-code").value,name:$("map-name").value,
+   num:$("map-num").value,area:$("map-area").value};
+ }
+ function refresh(){
+  var m=currentMapping();
+  var statsBox=$("map-stats"),prevBox=$("map-preview");
+  var rows=polygonFeatures(features).slice(0,3);
+  prevBox.innerHTML="<label class='lbl'>Prévia — 3 linhas da sua tabela</label>"+
+   "<div class='previewbox'>"+rows.map(function(f){
+    var p=f.props||{};
+    var main=[];
+    if(m.code)main.push("<b>"+esc(m.code)+"</b> = "+esc(p[m.code]==null?"—":p[m.code]));
+    if(m.name)main.push("<b>"+esc(m.name)+"</b> = "+esc(p[m.name]==null?"—":p[m.name]));
+    if(m.num)main.push("<b>"+esc(m.num)+"</b> = "+esc(p[m.num]==null?"—":p[m.num]));
+    if(m.area)main.push("<b>"+esc(m.area)+"</b> = "+esc(p[m.area]==null?"—":p[m.area]));
+    var others=fields.filter(function(k){
+     return k!==m.code&&k!==m.name&&k!==m.num&&k!==m.area}).slice(0,6)
+     .map(function(k){return esc(k)+" = "+esc(p[k]==null?"—":p[k])});
+    return "<div class='prow'>"+(main.length?main.join(" · "):
+     "Escolha os campos acima para ver como fica.")+
+     (others.length?"<br><span style='opacity:.75'>"+others.join(" · ")+
+      "</span>":"")+"</div>";
+   }).join("")+"</div>";
+  if(m.code&&m.name&&m.num){
+   var ds=buildFarmDataset(opts.existingLayer?opts.existingLayer.id:"novo",
+    features,m);
+   var ex=ds.talhoes[0];
+   statsBox.innerHTML="<p class='note'><b>"+ds.stats.farms+
+    " fazendas · "+ds.stats.talhoes+" talhões · "+
+    fmt(ds.stats.ha,1)+" ha</b>"+
+    (ex?" — ex.: <b>"+esc(talCodeNum(ex))+" · "+fmt(ex.ha,1)+" ha</b>, "+
+     esc(ex.farm.name):"")+".</p>"+
+    (ds.warnings.length?"<p class='note warn'><b>Avisos:</b><br>"+
+     ds.warnings.map(esc).join("<br>")+"</p>":"")+
+    ((opts.warnings&&opts.warnings.length)?
+     "<p class='note warn'>"+opts.warnings.map(esc).join("<br>")+"</p>":"");
+   return ds;
+  }
+  statsBox.innerHTML="<p class='note warn'>Falta apontar: "+
+   [!m.code?"código da fazenda":null,!m.name?"nome da fazenda":null,
+    !m.num?"número do talhão":null].filter(Boolean).join(", ")+
+   ". Sem isso dá para salvar só como camada, sem rótulo código-número.</p>";
+  return null;
+ }
+ refresh();
+ ["map-code","map-name","map-num","map-area"].forEach(function(id){
+  var el=$(id);if(el)el.onchange=refresh;
+ });
+ var toggle=$("map-toggle");
+ if(toggle)toggle.onclick=function(){
+  var box=$("map-selects");
+  box.style.display=box.style.display==="none"?"block":"none";
+  refresh();
+ };
+ document.querySelectorAll("#impsw .swatch").forEach(function(b){
+  b.onclick=function(){
+   color=b.dataset.color;
+   document.querySelectorAll("#impsw .swatch").forEach(function(x){
+    x.classList.toggle("on",x===b)});
+  };
+ });
+ $("map-guide").onclick=function(){panelShapeGuide()};
+ $("map-cancel").onclick=closeModal;
+ function save(mode){
+  var m=currentMapping();
+  if(mode==="farms"&&!(m.code&&m.name&&m.num)){
+   toast("Aponte o código, o nome e o número do talhão para usar como minhas fazendas.",5200);
+   $("map-selects").style.display="block";refresh();
+   var first=!m.code?$("map-code"):(!m.name?$("map-name"):$("map-num"));
+   if(first)first.focus();
+   return;
+  }
+  var ds=(m.code&&m.name&&m.num)?
+   buildFarmDataset(opts.existingLayer?opts.existingLayer.id:"novo",
+    features,m):null;
+  var layer;
+  if(opts.existingLayer){
+   layer=opts.existingLayer;
+   if(ds){layer.farmMapping=m;layer.farmWarnings=ds.warnings}
+   if(mode==="farms")layer.visible=false;
+  }else{
+   layer={id:"lay-"+Date.now(),
+    name:($("impname").value.trim()||"Minhas fazendas"),
+    color:color,visible:mode!=="farms",
+    date:new Date().toISOString(),source:opts.sourceName||"",
+    features:features,
+    farmMapping:ds?m:null,farmWarnings:ds?ds.warnings:[]};
+  }
+  idbPut("layers",layer).then(function(){
+   if(!opts.existingLayer)importedLayers.unshift(layer);
+   closeModal();
+   if(mode==="farms"){
+    settings.farmSource="layer:"+layer.id;saveAll();
+    var ds2=buildFarmDataset(layer.id,layer.features,m);
+    applyFarmDataset(ds2.farms,ds2.talhoes);
+    if(typeof geoMode!=="undefined"&&geoMode)exitGeoMap();
+    closeSheet();
+    map.fitBounds(activeFarmBounds(),{padding:[30,30]});
+    toast("Minhas fazendas no mapa: "+ds2.stats.farms+" fazendas · "+
+     ds2.stats.talhoes+" talhões. Os talhões atuais saíram da tela.",5600);
+    offerRegionDownload(regionForLayer(layer),true);
+   }else{
+    renderImportedLayers();
+    toast("Camada \""+layer.name+"\" salva no aparelho: "+
+     layer.features.length+" desenhos.",4500);
+    fitFeatures(layer.features);
+    offerRegionDownload(regionForLayer(layer),false);
+   }
+  }).catch(function(err){
+   importError(new Error("não consegui guardar a camada no aparelho ("+
+    (err&&err.message||err)+"). Pode ser falta de espaço"));
+  });
+ }
+ $("map-farms").onclick=function(){save("farms")};
+ $("map-layer").onclick=function(){
+  if(opts.existingLayer){closeModal();panelCamadas();return}
+  save("layer");
+ };
+}
+function useLayerAsFarms(layer){
+ farmImportModal({features:layer.features,existingLayer:layer,
+  suggestedName:layer.name,sourceName:layer.source||""});
+}
+
+/* ---------- regiões offline (território atual e regiões importadas) ---------- */
+function expandBbox(b,frac,minDeg){
+ if(!b)return null;
+ var dx=Math.max((b[2]-b[0])*frac,minDeg||0.003),
+     dy=Math.max((b[3]-b[1])*frac,minDeg||0.003);
+ return[Math.max(-180,b[0]-dx),Math.max(-85,b[1]-dy),
+  Math.min(180,b[2]+dx),Math.min(85,b[3]+dy)];
+}
+function featuresBbox(features){
+ var b=featuresBounds(features||[]);
+ return b?[b.w,b.s,b.e,b.n]:null;
+}
+function bboxKm(b){
+ if(!b)return{w:0,h:0};
+ var midLat=(b[1]+b[3])/2;
+ return{w:Math.abs(b[2]-b[0])*111.32*Math.cos(midLat*Math.PI/180),
+  h:Math.abs(b[3]-b[1])*110.54};
+}
+function bboxContains(b,lat,lng){
+ return b&&lng>=b[0]&&lng<=b[2]&&lat>=b[1]&&lat<=b[3];
+}
+function bboxIntersects(a,b){
+ return a&&b&&a[0]<=b[2]&&a[2]>=b[0]&&a[1]<=b[3]&&a[3]>=b[1];
+}
+function embeddedRegion(){
+ return{id:"limite-alcon",name:"Talhões atuais (LIMITE_ALCON)",
+  bbox:TERRITORY_BBOX.slice(),talhoes:EMBEDDED_TALHOES,embedded:true};
+}
+function layerPseudoTalhoes(layer){
+ return polygonFeatures(layer.features).map(function(f,i){
+  var b=featuresBounds([f]);
+  var rings=geomOuterRings(f.geom).map(function(ring){
+   var flat=[];closeRing(ring).forEach(function(c){flat.push(c[1],c[0])});
+   return flat});
+  var outer=geomOuterRings(f.geom);
+  return{i:i,farm:{key:"layer:"+layer.id,code:"",name:layer.name},
+   num:i+1,ha:geomMetrics(f.geom).areaHa,
+   cen:outer.length?ringCentroid(outer[0]):[0,0],
+   bbox:b?[b.w,b.s,b.e,b.n]:[0,0,0,0],rings:rings,geom:f.geom};
+ });
+}
+function regionForLayer(layer){
+ var cacheKey=layer.features.length+"|"+
+  JSON.stringify(layer.farmMapping||null);
+ if(layer._regionCache&&layer._regionCache.key===cacheKey)
+  return layer._regionCache.region;
+ var talhoes,displayName=layer.name;
+ if(layer.farmMapping){
+  var ds=buildFarmDataset(layer.id,layer.features,layer.farmMapping);
+  talhoes=ds.talhoes;
+  if(ds.farms.length===1)displayName=ds.farms[0].name;
+ }else talhoes=layerPseudoTalhoes(layer);
+ var raw=featuresBbox(layer.features);
+ var region={id:layer.id,name:displayName,bbox:expandBbox(raw,0.02,0.003),
+  rawBbox:raw,talhoes:talhoes,layer:layer};
+ layer._regionCache={key:cacheKey,region:region};
+ return region;
+}
+function regionForActive(){
+ var src=settings.farmSource||"embedded";
+ if(src==="embedded")return embeddedRegion();
+ var layer=activeFarmLayer();
+ if(layer)return regionForLayer(layer);
+ return null;
+}
+function regionsRegistry(){
+ return store("mfs_regions")||{};
+}
+function saveRegionMeta(region,patch){
+ if(!region||!region.id)return;
+ var reg=regionsRegistry();
+ var cur=reg[region.id]||{id:region.id,name:region.name,bbox:region.bbox};
+ cur.name=region.name;cur.bbox=region.bbox;
+ Object.keys(patch||{}).forEach(function(k){cur[k]=patch[k]});
+ reg[region.id]=cur;
+ store("mfs_regions",reg);
+}
+function regionMeta(id){
+ var reg=regionsRegistry();
+ if(reg[id])return reg[id];
+ if(id==="limite-alcon"){
+  var legacy=store("mfs_territory_meta");
+  var variants={};
+  if(legacy){
+   if(legacy.variant)variants[legacy.variant]=legacy;
+   else variants=legacy;
+  }
+  var off=store("mfs_offline_meta");
+  return{id:id,name:"Talhões atuais (LIMITE_ALCON)",
+   bbox:TERRITORY_BBOX.slice(),variants:variants,
+   farmPack:off?{scope:off.scope,total:off.tiles,done:off.tiles,
+    status:"completo",date:off.date}:null};
+ }
+ return null;
+}
+function knownRegions(){
+ var out=[embeddedRegion()],seen={"limite-alcon":1};
+ importedLayers.forEach(function(layer){
+  if(!polygonFeatures(layer.features).length)return;
+  if(!layer.farmMapping&&!regionMeta(layer.id)&&
+     activeLayerId()!==layer.id)return;
+  out.push(regionForLayer(layer));seen[layer.id]=1;
+ });
+ var reg=regionsRegistry();
+ Object.keys(reg).forEach(function(id){
+  if(seen[id])return;
+  var m=reg[id];
+  out.push({id:id,name:m.name||"Região guardada",bbox:m.bbox,
+   talhoes:[],registryOnly:true});
+ });
+ return out;
+}
+function regionDownloadState(region){
+ var meta=regionMeta(region.id);
+ var variants=(meta&&meta.variants)||{};
+ var best=null;
+ ["full","light"].forEach(function(v){
+  var m=variants[v];if(!m||!m.total)return;
+  var pct=m.status==="completo"?100:Math.round((m.done||0)/m.total*100);
+  if(!best||pct>best.pct)
+   best={variant:v,pct:pct,status:m.status,total:m.total,
+    done:m.done||0,date:m.date};
+ });
+ var farmPack=meta&&meta.farmPack;
+ return{meta:meta,variants:variants,best:best,farmPack:farmPack,
+  downloaded:!!((best&&best.pct>0)||(farmPack&&farmPack.done>0))};
+}
+function regionStateText(region){
+ if(typeof dl!=="undefined"&&dl.running&&dl.regionId===region.id){
+  var pct=dl.tiles.length?Math.round(dl.done/dl.tiles.length*100):0;
+  return "baixando agora — "+pct+"%"+(dl.paused?" (pausado)":"");
+ }
+ var st=regionDownloadState(region);
+ if(st.best&&st.best.status==="completo")
+  return "baixada ("+(st.best.variant==="full"?"detalhe máximo":
+   "território completo")+") · cerca de "+
+   fmtInt(dlEstimateMB(st.best.total))+" MB";
+ if(st.best&&st.best.pct>0)
+  return "parcial — "+st.best.pct+"% guardado · cerca de "+
+   fmtInt(dlEstimateMB(st.best.total))+" MB no total";
+ if(st.farmPack&&st.farmPack.done)
+  return "pacote de fazenda baixado ("+esc(st.farmPack.scope||"")+
+   ") · cerca de "+fmtInt(dlEstimateMB(st.farmPack.total||st.farmPack.done))+" MB";
+ return "não baixada";
+}
+function regionCoveredByDownload(bbox,exceptId){
+ return knownRegions().some(function(r){
+  if(r.id===exceptId)return false;
+  var st=regionDownloadState(r);
+  return st.best&&st.best.status==="completo"&&r.bbox&&bbox&&
+   bboxContains(r.bbox,(bbox[1]+bbox[3])/2,(bbox[0]+bbox[2])/2);
+ });
+}
+function offerRegionDownload(region,always){
+ if(!region||!region.bbox)return;
+ var st=regionDownloadState(region);
+ if(st.best&&st.best.status==="completo"){
+  toast("Satélite de "+region.name+" já está pronto para uso offline.",5200);
+  return;
+ }
+ if(!always&&regionCoveredByDownload(region.bbox,region.id))return;
+ var km=bboxKm(region.bbox);
+ var variant="light";
+ var rect=territoryRectCount(region.bbox).total;
+ modal("<h3>Baixar satélite desta região?</h3>"+
+  "<p class='note'><b>"+esc(region.name)+"</b><br>Área coberta: caixa ao "+
+  "redor dos talhões importados, com margem — cerca de "+
+  fmt(km.w,1).replace(".",",")+" × "+fmt(km.h,1).replace(".",",")+
+  " km. Com internet o satélite carrega em qualquer lugar; baixando "+
+  "agora no Wi-Fi, a região abre sem sinal em campo.</p>"+
+  "<div class='optgrid'>"+
+  "<div class='optcard' id='offer-light'><h4>Território completo</h4>"+
+  "<p>Satélite contínuo do zoom 9 ao 16 em toda a caixa, também entre "+
+  "os talhões.</p><p><b>Recortes:</b> "+fmtInt(rect)+"<br>"+
+  "<b>Tamanho:</b> cerca de "+fmtInt(dlEstimateMB(rect))+" MB</p>"+
+  "<button class='bigbtn sec' id='offer-pick-light'>Escolher completo</button></div>"+
+  "<div class='optcard max' id='offer-full'><h4>Detalhe máximo</h4>"+
+  "<p>O território completo <b>mais o zoom 17 sobre os talhões</b>, "+
+  "para distinguir cerca e carreador.</p>"+
+  "<p><b>Recortes:</b> <span id='offer-full-count'>calculando...</span><br>"+
+  "<b>Tamanho:</b> <span id='offer-full-size'>calculando...</span></p>"+
+  "<button class='bigbtn sec' id='offer-pick-full'>Escolher detalhe máximo</button></div>"+
+  "</div>"+
+  (st.best&&st.best.pct>0?"<p class='note warn'>Já há "+st.best.pct+
+   "% guardado desta região — o download aproveita e baixa só o que falta.</p>":"")+
+  (!navigator.onLine?"<p class='note warn'>Você está sem internet agora: "+
+   "toque em Depois e baixe no Wi-Fi pelo painel <b>Offline</b> ou pelo "+
+   "botão <b>Baixar satélite desta fazenda</b> no cartão da fazenda.</p>":"")+
+  "<div class='rowbtns'><button class='bigbtn sec' id='offer-later'>Depois</button>"+
+  "<button class='bigbtn' id='offer-now'>Baixar agora</button></div>");
+ function pick(v){
+  variant=v;
+  $("offer-light").style.outline=v==="light"?"2px solid #12d9a3":"none";
+  $("offer-full").style.outline=v==="full"?"2px solid #12d9a3":"none";
+  $("offer-pick-light").textContent=v==="light"?"✓ Completo escolhido":"Escolher completo";
+  $("offer-pick-full").textContent=v==="full"?"✓ Detalhe máximo escolhido":"Escolher detalhe máximo";
+ }
+ pick("light");
+ $("offer-pick-light").onclick=function(){pick("light")};
+ $("offer-pick-full").onclick=function(){pick("full")};
+ setTimeout(function(){
+  var tiles=computeTerritoryTiles("full",region);
+  var c=$("offer-full-count"),z=$("offer-full-size");
+  if(c)c.textContent=fmtInt(tiles.length)+" ("+fmtInt(rect)+
+   " do retângulo + "+fmtInt(tiles.length-rect)+" do zoom 17)";
+  if(z)z.textContent="cerca de "+fmtInt(dlEstimateMB(tiles.length))+" MB";
+ },60);
+ $("offer-later").onclick=function(){
+  closeModal();
+  toast("Sem baixar agora. Quando quiser, baixe em Offline ou no cartão da fazenda (Baixar satélite desta fazenda).",6000);
+ };
+ $("offer-now").onclick=function(){
+  closeModal();
+  startDownload(null,variant,region);
+ };
+}
+function regionsHtmlOffline(){
+ var regions=knownRegions();
+ var active=regionForActive();
+ var html="<h3 style='margin:22px 0 4px'>Regiões offline</h3>"+
+  "<p class='note'>Cada região guarda o próprio satélite: o território "+
+  "atual e as regiões importadas (inclusive de longe, como Minas "+
+  "Gerais). Baixar ou apagar uma não apaga as outras.</p>";
+ html+=regions.map(function(r){
+  var km=bboxKm(r.bbox);
+  var isActive=active&&active.id===r.id;
+  var downloading=typeof dl!=="undefined"&&dl.running&&dl.regionId===r.id;
+  var st=regionDownloadState(r);
+  return "<div class='regioncard'><h4>"+esc(r.name)+
+   (isActive?"<span class='badge'>em uso no mapa</span>":"")+"</h4>"+
+   "<p>Caixa de cerca de "+fmt(km.w,0)+" × "+fmt(km.h,0)+" km · "+
+   "Estado: <b>"+regionStateText(r)+"</b></p>"+
+   (downloading?
+    "<div class='progress'><div style='width:"+
+     (dl.tiles.length?Math.round(dl.done/dl.tiles.length*100):0)+
+     "%'></div></div><p>"+fmtInt(dl.done)+" de "+fmtInt(dl.tiles.length)+
+     " recortes"+(dl.paused?" · pausado":"")+"</p>"+
+     "<div class='rowbtns'><button class='bigbtn sec' data-regionpause='1'>"+
+     (dl.paused?"Continuar":"Pausar")+"</button>"+
+     "<button class='bigbtn danger' data-regioncancel='1'>Cancelar</button></div>"
+    :"<div class='rowbtns'>"+
+     "<button class='bigbtn sec' data-regiondl='light:"+esc(r.id)+"'>Baixar completo</button>"+
+     "<button class='bigbtn sec' data-regiondl='full:"+esc(r.id)+"'>Detalhe máximo</button></div>"+
+     (st.downloaded?
+      "<button class='bigbtn danger' data-regiondel='"+esc(r.id)+"'>Apagar satélite desta região</button>":""))+
+   "</div>";
+ }).join("");
+ return html;
+}
+function bindRegionsOffline(){
+ document.querySelectorAll("[data-regiondl]").forEach(function(b){
+  b.onclick=function(){
+   var parts=b.dataset.regiondl.split(":");
+   var region=knownRegions().filter(function(r){
+    return r.id===parts.slice(1).join(":")})[0];
+   if(region)startDownload(null,parts[0],region);
+  };
+ });
+ document.querySelectorAll("[data-regiondel]").forEach(function(b){
+  b.onclick=function(){
+   var region=knownRegions().filter(function(r){
+    return r.id===b.dataset.regiondel})[0];
+   if(region)deleteRegionTiles(region);
+  };
+ });
+ document.querySelectorAll("[data-regionpause]").forEach(function(b){
+  b.onclick=function(){dl.paused=!dl.paused;panelOffline()};
+ });
+ document.querySelectorAll("[data-regioncancel]").forEach(function(b){
+  b.onclick=function(){dl.cancelled=true;dl.paused=false};
+ });
+}
+function tileIntersectsBbox(t,b){
+ if(!b)return false;
+ var w=tileLng(t[1],t[0]),e=tileLng(t[1]+1,t[0]);
+ var n=tileLat(t[2],t[0]),s=tileLat(t[2]+1,t[0]);
+ return w<=b[2]&&e>=b[0]&&s<=b[3]&&n>=b[1];
+}
+function deleteRegionTiles(region){
+ confirmModal("Apagar o satélite desta região?",
+  "<b>"+esc(region.name)+"</b><br>Os recortes de satélite guardados "+
+  "desta região saem do aparelho. Os talhões, pontos, trilhas e as "+
+  "outras regiões continuam. Para usar sem sinal de novo, baixe outra "+
+  "vez no Wi-Fi.",
+  "Apagar região",true).then(function(ok){
+  if(!ok)return;
+  toast("Apagando os recortes de "+region.name+"...");
+  setTimeout(function(){
+   var set={},tiles=[];
+   function add(list){(list||[]).forEach(function(t){
+    var k=t[0]+"/"+t[1]+"/"+t[2];
+    if(!set[k]){set[k]=1;tiles.push(t)}})}
+   add(computeTerritoryTiles("full",region));
+   if(region.talhoes&&region.talhoes.length)
+    add(computeTiles(null,{talhoes:region.talhoes,ignoreExcluded:true}));
+   var others=knownRegions().filter(function(r){
+    return r.id!==region.id&&regionDownloadState(r).downloaded});
+   if(others.length)
+    tiles=tiles.filter(function(t){
+     return !others.some(function(r){return tileIntersectsBbox(t,r.bbox)})});
+   caches.open(TILE_CACHE).then(function(c){
+    var i=0;
+    function batch(){
+     var jobs=[];
+     for(var k=0;k<400&&i<tiles.length;k++,i++)
+      jobs.push(c.delete(tileUrl(tiles[i][0],tiles[i][1],tiles[i][2])));
+     return Promise.all(jobs).then(function(){
+      if(i<tiles.length)return batch()});
+    }
+    return batch();
+   }).then(function(){
+    tileBlobP={};
+    var reg=regionsRegistry();
+    delete reg[region.id];
+    store("mfs_regions",reg);
+    if(region.id==="limite-alcon"){
+     store("mfs_territory_meta",null);store("mfs_offline_meta",null);
+    }
+    if(typeof territoryTilesCache!=="undefined")territoryTilesCache={};
+    toast("Satélite de "+region.name+" apagado do aparelho.");
+    panelOffline();refreshFarmCardOffline();updateRegionWarn();
+   }).catch(function(){toast("Não consegui apagar agora. Tente de novo.")});
+  },30);
+ });
+}
+/* sem internet e sem pacote da região: talhão sobre fundo neutro,
+   com aviso discreto e caminho para baixar quando houver conexão */
+function updateRegionWarn(){
+ var box=$("regionwarn");
+ if(!box)return;
+ var show=false,text="Satélite desta região não baixado.";
+ if(!navigator.onLine&&FARMS.length&&
+    settings.basemap==="satelite"&&
+    !(typeof geoMode!=="undefined"&&geoMode)){
+  var c=map.getCenter();
+  var active=regionForActive();
+  if(active&&active.bbox&&bboxContains(expandBbox(active.bbox,0.05,0.01),c.lat,c.lng)){
+   var covered=knownRegions().some(function(r){
+    var st=regionDownloadState(r);
+    return r.bbox&&bboxContains(r.bbox,c.lat,c.lng)&&
+     ((st.best&&st.best.status==="completo")||
+      (st.farmPack&&st.farmPack.status==="completo"&&r.id===active.id));
+   });
+   var partial=knownRegions().some(function(r){
+    var st=regionDownloadState(r);
+    return r.bbox&&bboxContains(r.bbox,c.lat,c.lng)&&st.downloaded;
+   });
+   if(!covered){
+    show=true;
+    text=partial?
+     "Satélite desta região só parcialmente baixado — os talhões aparecem sobre fundo neutro onde falta imagem.":
+     "Satélite desta região não baixado — os talhões aparecem sobre fundo neutro.";
+   }
+  }
+ }
+ $("regionwarntext").textContent=text;
+ box.classList.toggle("show",show);
+}
+$("regionwarnbtn").onclick=function(){panelOffline()};
+map.on("moveend",updateRegionWarn);
+window.addEventListener("online",function(){setTimeout(updateRegionWarn,300)});
+window.addEventListener("offline",function(){setTimeout(updateRegionWarn,300)});
+setTimeout(updateRegionWarn,2500);
+
 
 /* ---------- desenhar trilha e polígono (manual e pelo GPS) ---------- */
 function drawSummary(){
@@ -7575,7 +8729,7 @@ function geoSelfTest(){
       a2=geomMetrics(parsed.features[0].geom).areaHa;
   if(Math.abs(a1-a2)>0.01)throw new Error("área do shape divergiu");
   /* talhão e fazenda do LIMITE_ALCON: gerar e reler */
-  var tf=talhaoFeature(TALHOES[0]);
+  var tf=talhaoFeature(EMBEDDED_TALHOES[0]);
   var tkml=buildKML(tf.name,[tf],tf.color);
   if(tkml.indexOf("<name>"+tf.name+"</name>")<0||
      tkml.indexOf("FAZENDA")<0)
@@ -7588,10 +8742,10 @@ function geoSelfTest(){
    unzipEntries(tshape.buffer.slice(tshape.byteOffset,
     tshape.byteOffset+tshape.byteLength)),tf.name+".zip");
   var tp=tparsed.features[0]&&tparsed.features[0].props;
-  if(!tp||tp.TALHAO!==tf.name||tp.FAZENDA!==TALHOES[0].farm.code||
-     Math.abs(tp.AREA_HA-TALHOES[0].ha)>0.001||!(tp.PERIM_M>0))
+  if(!tp||tp.TALHAO!==tf.name||tp.FAZENDA!==EMBEDDED_TALHOES[0].farm.code||
+     Math.abs(tp.AREA_HA-EMBEDDED_TALHOES[0].ha)>0.001||!(tp.PERIM_M>0))
    throw new Error("shape do talhão sem os campos esperados");
-  var farm0=FARMS.filter(function(x){return x.talhoes.length>1})[0];
+  var farm0=EMBEDDED_FARMS.filter(function(x){return x.talhoes.length>1})[0];
   var fshape=buildShapeZip("fazenda-teste",
    farm0.talhoes.map(talhaoFeature));
   var fparsed=parseImportedEntries(
@@ -7620,7 +8774,7 @@ if(typeof L!=="undefined"&&typeof map!=="undefined"){
   handleImportFiles(this.files);
   this.value="";
  });
- setTimeout(loadUserData,1500);
+ setTimeout(loadUserData,settings.farmSource&&settings.farmSource.indexOf('layer:')===0?250:1500);
  setTimeout(geoSelfTest,4000);
 }
 
@@ -7677,7 +8831,11 @@ function panelMais(){
   hubRow("hub-camadas","camadas","Camadas",
    "Fundo do mapa, camadas importadas e fazendas excluídas ("+exc+")")+
   hubRow("hub-importar","importar","Importar arquivo",
-   "Shape (ZIP), KMZ, KML ou GeoJSON como camada no mapa")+
+   "Shape (ZIP), KMZ, KML ou GeoJSON — como camada ou como minhas fazendas")+
+  hubRow("hub-talhoes","camadas","Talhões e minhas fazendas",
+   farmSourceLabel()+" · retirar, restaurar ou trocar pelos seus shapes")+
+  hubRow("hub-guide","arquivo","Como preparar meu shape",
+   "Campos FAZENDA, NOME_FAZ, TALHAO e AREA_HA para o rótulo 1210-11")+
   hubRow("hub-geopdf","geopdf","Importar GeoPDF",
    "Mapa GeoPDF do aparelho, inclusive o PDF único de todas as fazendas")+
   "<h3 style='margin:18px 0 2px'>Descrições no mapa</h3>"+
@@ -7696,6 +8854,8 @@ function panelMais(){
  openSheet("Mais",html,"mais");
  $("hub-camadas").onclick=function(){panelCamadas()};
  $("hub-importar").onclick=function(){$("importfile").click()};
+ $("hub-talhoes").onclick=function(){panelCamadas()};
+ $("hub-guide").onclick=function(){panelShapeGuide()};
  $("hub-geopdf").onclick=function(){$("geofile").click()};
  $("hub-appfile").onclick=function(){downloadStandaloneApp()};
  $("maislabels").onchange=function(){
