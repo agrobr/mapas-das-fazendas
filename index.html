@@ -707,6 +707,7 @@ button:active{filter:brightness(1.18)}
 #map .sat-tile{opacity:1!important;transition:none!important}
 .sat-tile img{position:absolute;max-width:none!important;user-select:none;-webkit-user-drag:none;pointer-events:none}
 .leaflet-container{font:inherit}
+.leaflet-container .leaflet-route-pane canvas{pointer-events:none}
 .leaflet-container .leaflet-route-pane svg{max-width:none!important;max-height:none!important}
 .leaflet-bottom{bottom:calc(var(--navh) + 6px)}
 body.cardopen .leaflet-bottom,body.routeopen .leaflet-bottom{bottom:calc(var(--navh) + var(--cardh) + 8px)}
@@ -1445,12 +1446,15 @@ L.control.scale({position:"bottomleft",imperial:false,maxWidth:110}).addTo(map);
    depois da linha da rota no mesmo SVG e a rota sumia por baixo. */
 map.createPane("routePane");map.getPane("routePane").style.zIndex=620;
 map.createPane("gpsPane");map.getPane("gpsPane").style.zIndex=640;
-/* O desenhador SVG da rota nasce junto com o mapa, nao na primeira rota:
-   criado no meio da animacao do fitBounds, o segundo SVG do Leaflet pode
-   ficar com transform/viewBox velhos no Safari do iPhone e a linha some
-   (os marcadores, que sao HTML, continuam). Nascendo aqui, ele acompanha
-   cada movimento e zoom desde a abertura, igual ao dos talhoes. */
-var routeRenderer=L.svg({pane:"routePane"});
+/* O desenhador da rota e CANVAS proprio no routePane, nascido junto com
+   o mapa (nao na primeira rota). Antes era um segundo SVG: no Safari do
+   iPhone ele nao pintava a linha (os marcadores HTML do mesmo pane
+   apareciam, a linha nao), e so restava a gemea no SVG dos talhoes,
+   que perdia a ordem a cada redesenho e ficava por baixo dos contornos
+   vermelhos. Canvas nao tem esse problema: pinta sempre, no pane 620,
+   acima do overlayPane (400) dos talhoes, importadas e desenhos.
+   padding maior para a linha nao cortar na borda durante o arrasto. */
+var routeRenderer=L.canvas({pane:"routePane",padding:0.5});
 routeRenderer.addTo(map);
 var ALL_BOUNDS=L.latLngBounds([[-18.6414,-40.5466],[-17.8486,-39.7680]]);
 /* abre já na última vista usada (posição e zoom guardados no aparelho);
@@ -1905,6 +1909,7 @@ function highlight(t){
  if(highlightLayer)map.removeLayer(highlightLayer);
  highlightLayer=L.geoJSON(talGeoJSON(t),
   {style:{color:"#ffe600",weight:5,fillColor:"#ffe600",fillOpacity:.18}}).addTo(map);
+ if(typeof ensureRouteVisible==="function")ensureRouteVisible(true);
 }
 
 /* ===== painéis ===== */
@@ -2488,6 +2493,7 @@ function renderTracks(){
     .addTo(trackLayer);
   }
  });
+ if(typeof ensureRouteVisible==="function")ensureRouteVisible(true);
 }
 function panelTrilha(){
  var html=(recording?"<p class='note'><b>Gravando agora:</b> "+fmtDist(trackDistance(recTrack.pts))+"</p>"+
@@ -2795,12 +2801,13 @@ function routeFreshLayer(){
  routeTraveled=null;routeStraightLine=null;routeLines=[];
  return routeLayer;
 }
-/* Linha da rota em dose dupla, de proposito: a principal no routePane
-   (por cima de talhoes e rotulos) e uma gemea identica no SVG padrao
-   dos talhoes, que e o desenho comprovado no iPhone em campo. Se o
-   Safari nao pintar o segundo SVG, a gemea mantem a linha visivel por
-   cima dos talhoes (ensureRouteVisible a traz para frente a cada
-   redesenho); se pintar os dois, eles coincidem e nada muda no visual. */
+/* Linha da rota em dose dupla, de proposito: a principal no canvas do
+   routePane (por cima de talhoes, contornos, preenchimentos e rotulos)
+   e uma gemea identica no SVG padrao dos talhoes, como reserva caso o
+   canvas falhe em algum aparelho. As duas coincidem no visual e o
+   ensureRouteVisible traz TODAS para frente, na ordem de criacao
+   (casing escuro primeiro, linha verde depois), ao fim de cada
+   redesenho dos talhoes e de cada move/zoom. */
 function routeLine(group,latlngs,opts){
  var mainOpts={},mirrorOpts={},k;
  for(k in opts){mainOpts[k]=opts[k];mirrorOpts[k]=opts[k];}
@@ -2830,15 +2837,22 @@ function ensureRouteVisible(force){
   if(s.mode==="road"&&s.coords&&s.coords.length>1)drawRoadRoute();
   else if(s.mode==="straight"){
    var g=routeFreshLayer();
+   routeLine(g,[s.origin,[s.dest.lat,s.dest.lng]],
+    {interactive:false,color:"#06382a",weight:11,opacity:.85,
+     dashArray:"2 10",lineCap:"round"});
    routeStraightLine=routeLine(g,[s.origin,[s.dest.lat,s.dest.lng]],
-    {interactive:false,color:"#12d9a3",weight:6,opacity:.95,
+    {interactive:false,color:"#12d9a3",weight:7,opacity:.95,
      dashArray:"2 10",lineCap:"round"});
    routePinLayers(g);
   }else return;
  }
+ if(map._animatingZoom){setTimeout(function(){ensureRouteVisible(true)},380);return}
  try{if(routeRenderer&&routeRenderer._reset)routeRenderer._reset();}catch(e){}
+ /* ordem de criacao: casing por baixo, verde por cima, percorrido por
+    ultimo. Canvas: bringToFront poe no fim da fila de desenho. Gemea
+    SVG: bringToFront poe no fim do SVG dos talhoes recem-desenhados. */
  routeLines.forEach(function(l){
-  try{l.redraw();if(!l.options.pane)l.bringToFront();}catch(e){}
+  try{l.bringToFront();l.redraw();}catch(e){}
  });
 }
 function scheduleRouteEnsure(){
@@ -2853,20 +2867,28 @@ function drawRoutePinOnly(){
 }
 function drawRoadRoute(){
  var s=routeState,g=routeFreshLayer();
- if(s.offRoadStart>40)
+ if(s.offRoadStart>40){
   routeLine(g,[s.origin,s.snappedOrigin],
-   {interactive:false,color:"#12d9a3",weight:5,opacity:.9,dashArray:"2 9",
+   {interactive:false,color:"#06382a",weight:10,opacity:.85,dashArray:"2 9",
     lineCap:"round"});
- routeLine(g,s.coords,{interactive:false,color:"#06382a",weight:11,opacity:.85,
+  routeLine(g,[s.origin,s.snappedOrigin],
+   {interactive:false,color:"#12d9a3",weight:6,opacity:.95,dashArray:"2 9",
+    lineCap:"round"});
+ }
+ routeLine(g,s.coords,{interactive:false,color:"#06382a",weight:13,opacity:.9,
   lineJoin:"round",lineCap:"round"});
- routeLine(g,s.coords,{interactive:false,color:"#12d9a3",weight:7,opacity:1,
+ routeLine(g,s.coords,{interactive:false,color:"#12d9a3",weight:8.5,opacity:1,
   lineJoin:"round",lineCap:"round"});
- if(s.offRoadFinal>40)
+ if(s.offRoadFinal>40){
   routeLine(g,[s.snappedDest,[s.dest.lat,s.dest.lng]],
-   {interactive:false,color:"#ffd75e",weight:5,opacity:.95,dashArray:"2 9",
+   {interactive:false,color:"#06382a",weight:10,opacity:.85,dashArray:"2 9",
     lineCap:"round"});
+  routeLine(g,[s.snappedDest,[s.dest.lat,s.dest.lng]],
+   {interactive:false,color:"#ffd75e",weight:6,opacity:.95,dashArray:"2 9",
+    lineCap:"round"});
+ }
  routeTraveled=routeLine(g,[],
-  {interactive:false,color:"#5f7d70",weight:7,opacity:.95,
+  {interactive:false,color:"#5f7d70",weight:8.5,opacity:.95,
    lineJoin:"round",lineCap:"round"});
  var shown=0;
  s.steps.forEach(function(st,i){
@@ -2893,9 +2915,12 @@ function setStraightRoute(msg){
  s.mode="straight";s.arrived=false;
  s.straightMsg=msg||ROUTE_OFFLINE_MSG;
  var g=routeFreshLayer();
+ routeLine(g,[s.origin,[s.dest.lat,s.dest.lng]],
+  {interactive:false,color:"#06382a",weight:11,opacity:.85,dashArray:"2 10",
+   lineCap:"round"});
  routeStraightLine=routeLine(g,
   [s.origin,[s.dest.lat,s.dest.lng]],
-  {interactive:false,color:"#12d9a3",weight:6,opacity:.95,dashArray:"2 10",
+  {interactive:false,color:"#12d9a3",weight:7,opacity:.95,dashArray:"2 10",
    lineCap:"round"});
  routePinLayers(g);
  scheduleRouteEnsure();
@@ -6769,6 +6794,7 @@ function renderImportedLayers(){
    }
   }).addTo(importedLayerGroup);
  });
+ if(typeof ensureRouteVisible==="function")ensureRouteVisible(true);
 }
 function openImportedFeature(layer,f){
  var met=geomMetrics(f.geom),kind=geomKind(f.geom);
@@ -6863,6 +6889,7 @@ function renderUserPolygons(){
     .addTo(userPolyLayer);
   }
  });
+ if(typeof ensureRouteVisible==="function")ensureRouteVisible(true);
 }
 function polygonCentroid(pts){
  var lat=0,lng=0;
